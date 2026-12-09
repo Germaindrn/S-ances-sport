@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1013">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mes séances</title>
+<style>
+:root{--bg:#0e1013;--card:#171a1f;--card2:#1f232a;--line:#2a2f38;--text:#e8eaed;--muted:#8b93a1;--acc:#4f8cff;--ok:#34c759;--danger:#ff5a5f;--warn:#ffb020;--radius:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));background:rgba(14,16,19,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top h1{font-size:18px;margin:0;letter-spacing:-.01em}
+.account{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);min-width:0}
+.account .email{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
+main{max-width:720px;margin:0 auto;padding:16px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:22px 0 8px;font-weight:700}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs button{flex:1;background:none;border:0;color:var(--muted);padding:9px 4px 8px;font:inherit;font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;cursor:pointer}
+.tabs button.on{color:var(--acc)}
+.tabs svg{width:22px;height:22px}
+.tabs .dot{position:absolute;top:6px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--text);padding:10px 14px;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#06210f}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--danger)}
+.btn.small{padding:6px 10px;font-size:13px}
+.btn.block{display:flex;width:100%}
+.btn:disabled{opacity:.3;cursor:default}
+.muted{color:var(--muted)}.small{font-size:13px}
+input,textarea,select{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit;font-size:16px;width:100%}
+input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
+input[type=date]{color-scheme:dark}
+textarea{resize:vertical}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+label input{margin-top:4px}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.title{font-weight:700;font-size:16px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--card2);color:var(--muted);border:1px solid var(--line);vertical-align:middle}
+.tag.warn{color:var(--warn);border-color:#5a4210}
+.tag.acc{color:var(--acc);border-color:#22406f}
+.tag.ok{color:var(--ok);border-color:#1d5a2c}
+.exlist{list-style:none;margin:10px 0 0;padding:0}
+.exlist li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.exlist li span:last-child{text-align:right;color:var(--muted)}
+.actions{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.spacer{flex:1}
+.note{font-size:13px;color:#c9ced6;background:var(--card2);border-left:3px solid var(--acc);padding:6px 10px;border-radius:6px;margin:8px 0;white-space:pre-wrap}
+.empty{text-align:center;color:var(--muted);padding:32px 16px;border:1px dashed var(--line);border-radius:var(--radius)}
+input.mini{width:auto;padding:6px 8px;font-size:14px}
+.title-input{font-size:19px;font-weight:700;background:transparent;border:0;padding:2px 0}
+.row2{display:flex;gap:10px;align-items:center;margin-top:8px}
+.row2 input{width:auto;padding:6px 8px;font-size:14px}
+.elapsed{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted);font-size:20px;font-weight:600}
+.ex-head{display:flex;align-items:center;gap:10px}
+.ex-name{font-weight:700;font-size:16px;background:transparent;border:0;padding:2px 0}
+.count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+.card.ex.complete{border-color:rgba(52,199,89,.5)}
+.target{font-size:13px;color:var(--acc);margin-top:4px}
+.last{font-size:12.5px;color:var(--muted);margin-top:4px}
+.sets{display:grid;grid-template-columns:22px 1fr 1fr 50px 26px;gap:6px 8px;align-items:center;margin-top:10px}
+.sets .sh{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;text-align:center}
+.sets .n{color:var(--muted);font-size:13px;text-align:center}
+.sets input{padding:9px 6px;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+.sets input.done{border-color:rgba(52,199,89,.45);color:#b7f0c6}
+.check{height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--muted);font-size:18px;cursor:pointer}
+.check.on{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:800}
+.x{background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer;padding:0;line-height:1}
+.ex-actions{display:flex;gap:6px;margin-top:10px;align-items:center}
+.add-ex{display:flex;gap:8px}
+.footer-actions{display:grid;gap:10px;margin-top:18px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:none;color:var(--muted);padding:8px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--card2);color:var(--text)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.tile span{font-size:12px;color:var(--muted)}
+.hist-head{all:unset;display:flex;justify-content:space-between;align-items:center;width:100%;cursor:pointer;gap:10px}
+.chev{color:var(--muted);font-size:18px}
+.hist-body{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+.hx{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:14px}
+.hx span{color:var(--muted);text-align:right}
+.prog-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.spark{color:var(--acc);flex:none}
+.prog-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:10px}
+.prog-stats div{background:var(--card2);border-radius:10px;padding:8px 10px}
+.prog-stats span{display:block;font-size:11px;color:var(--muted)}
+.prog-stats b{font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.checkline{display:flex;gap:8px;align-items:center;color:var(--text);font-size:14px;margin:10px 0}
+.checkline input{width:auto}
+.preview{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.pv{padding:6px 0;border-bottom:1px solid var(--line)}
+.ok-msg{color:var(--ok);font-weight:600;margin-bottom:6px}
+.err{color:var(--danger);font-size:14px;margin-top:8px;white-space:pre-wrap}
+pre{background:var(--card2);padding:12px;border-radius:10px;overflow:auto;font-size:12px;margin:10px 0 0}
+details summary{cursor:pointer;font-weight:600}
+.timer{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:#16233a;border:1px solid var(--acc);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:8px;z-index:6;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+.timer .tm{flex:1;display:flex;align-items:baseline;gap:10px}
+.timer .tm span{color:var(--muted);font-size:13px}
+.timer b{font-size:26px;font-variant-numeric:tabular-nums}
+.timer .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);transition:width .25s linear}
+.timer.go{background:#12301c;border-color:var(--ok)}
+.timer.go .bar{background:var(--ok)}
+#toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px);background:#f2f3f5;color:#111;padding:10px 16px;border-radius:99px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.login{text-align:center;padding:28px 18px;margin-top:40px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>🏋️ Mes séances</h1>
+  <div class="account" id="account"></div>
+</header>
+
+<main id="view"><p class="muted">Chargement…</p></main>
+
+<div id="timer" class="timer hidden">
+  <div class="tm"><span id="timerLabel">Repos</span><b id="timerTime">0:00</b></div>
+  <button class="btn small" data-act="restAdd">+15 s</button>
+  <button class="btn ghost small" data-act="restStop" aria-label="Arrêter le minuteur">✕</button>
+  <i class="bar" id="timerBar"></i>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button data-act="tab" data-tab="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>À faire</button>
+  <button data-act="tab" data-tab="session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>Séance<i class="dot hidden" id="sessionDot"></i></button>
+  <button data-act="tab" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>Historique</button>
+  <button data-act="tab" data-tab="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13m0 0l-3-3m3 3l3-3M17 20V7m0 0l-3 3m3-3l3 3"/></svg>Données</button>
+</nav>
+
+<div id="toast"></div>
+
+<script type="module">
+/* =====================================================================
+   CONFIG FIREBASE
+   Colle ici la config de ton projet (Console Firebase > Paramètres du
+   projet > Vos applications > Web). Laisse apiKey vide => mode local
+   (données uniquement dans ce navigateur).
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+const ROOT = 'seances_users';   // collection Firestore : seances_users/{uid}/sessions/{id}
+const FB_VERSION = '10.12.2';
+/* ===================================================================== */
+
+const useFirebase = !!FIREBASE_CONFIG.apiKey;
+const LS_KEY = 'seances.v1';
+
+let settings = { goal: '', promptN: 4, promptH: 10, rest: 90 };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('seances.settings') || '{}')); } catch {}
+const saveSettings = () => localStorage.setItem('seances.settings', JSON.stringify(settings));
+
+const state = {
+  tab: 'plan', tabChosen: false,
+  sessions: [],
+  activeId: localStorage.getItem('seances.activeId'),
+  user: null, authChecked: !useFirebase, ready: false, fatal: '',
+  histMode: 'list', openHist: new Set(),
+  importText: '', importPreview: null, importError: '',
+  pendingRender: false,
+};
+
+/* ---------- utilitaires ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const isoLocal = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+const today = () => isoLocal(new Date());
+const fmtDate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Sans date';
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+const num = v => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+const firstNum = v => { if (v == null) return null; if (typeof v === 'number') return v; const m = String(v).match(/\d+([.,]\d+)?/); return m ? num(m[0]) : null; };
+const clone = o => JSON.parse(JSON.stringify(o));
+const fmtNum = n => (n ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+const pad = n => String(n).padStart(2, '0');
+const mmss = sec => `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
+const fmtRest = sec => sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${pad(sec % 60)} min`;
+const pick = (o, ...keys) => { for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; };
+const onErr = e => { console.error(e); toast('Erreur : ' + (e?.message || e)); };
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast('Copié dans le presse-papier ✓');
+}
+function download(name, text, mime = 'application/json') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- stockage (local ou Firestore) ---------- */
+const local = {
+  load() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch { return []; } },
+  saveAll(list) { localStorage.setItem(LS_KEY, JSON.stringify(list)); },
+};
+let fb = null;                 // { auth, db, A: module auth, F: module firestore }
+let unsub = null;
+const timers = {};             // sauvegardes différées : id -> { s, t }
+const dirty = new Set();       // ids modifiés localement pas encore envoyés
+const cloud = () => !!(fb && state.user);
+const docRef = id => fb.F.doc(fb.db, ROOT, state.user.uid, 'sessions', id);
+
+function persist(s) {
+  if (timers[s.id]) { clearTimeout(timers[s.id].t); delete timers[s.id]; }
+  dirty.delete(s.id);
+  s.updatedAt = Date.now();
+  if (cloud()) fb.F.setDoc(docRef(s.id), clone(s)).catch(onErr);
+  else local.saveAll(state.sessions);
+}
+function persistLater(s) {
+  dirty.add(s.id);
+  if (timers[s.id]) clearTimeout(timers[s.id].t);
+  timers[s.id] = { s, t: setTimeout(() => persist(s), 600) };
+}
+function persistMany(list) {
+  if (!list.length) return;
+  if (cloud()) {
+    const b = fb.F.writeBatch(fb.db);
+    list.forEach(s => { s.updatedAt = Date.now(); b.set(docRef(s.id), clone(s)); });
+    b.commit().catch(onErr);
+  } else local.saveAll(state.sessions);
+}
+function deleteMany(ids) {
+  ids.forEach(id => { if (timers[id]) { clearTimeout(timers[id].t); delete timers[id]; } dirty.delete(id); });
+  state.sessions = state.sessions.filter(s => !ids.includes(s.id));
+  if (ids.includes(state.activeId)) setActive(null);
+  if (cloud()) { const b = fb.F.writeBatch(fb.db); ids.forEach(id => b.delete(docRef(id))); b.commit().catch(onErr); }
+  else local.saveAll(state.sessions);
+}
+function upsert(s, doRender = true) {
+  const i = state.sessions.findIndex(x => x.id === s.id);
+  if (i < 0) state.sessions.push(s); else state.sessions[i] = s;
+  persist(s);
+  if (doRender) render();
+}
+const flushAll = () => Object.values(timers).forEach(x => persist(x.s));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
+window.addEventListener('pagehide', flushAll);
+
+async function initFirebase() {
+  const base = `https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
+  const [appM, A, F] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+  const app = appM.initializeApp(FIREBASE_CONFIG);
+  const auth = A.getAuth(app);
+  let db;
+  try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+  catch { db = F.getFirestore(app); }
+  fb = { auth, db, A, F };
+  A.getRedirectResult(auth).catch(e => toast('Connexion : ' + e.message));
+  A.onAuthStateChanged(auth, user => {
+    state.user = user; state.authChecked = true;
+    unsub?.(); unsub = null; state.sessions = []; state.ready = false;
+    if (user) subscribe();
+    render();
+  });
+}
+function subscribe() {
+  const col = fb.F.collection(fb.db, ROOT, state.user.uid, 'sessions');
+  unsub = fb.F.onSnapshot(col, snap => {
+    const localById = new Map(state.sessions.map(s => [s.id, s]));
+    state.sessions = snap.docs.map(d => { const r = d.data(); return dirty.has(r.id) && localById.get(r.id) ? localById.get(r.id) : r; });
+    for (const id of dirty) if (!state.sessions.some(s => s.id === id) && localById.get(id)) state.sessions.push(localById.get(id));
+    const first = !state.ready; state.ready = true;
+    if (first || !snap.metadata.hasPendingWrites) safeRender();
+  }, onErr);
+}
+
+/* ---------- requêtes sur les données ---------- */
+const setActive = id => { state.activeId = id; id ? localStorage.setItem('seances.activeId', id) : localStorage.removeItem('seances.activeId'); };
+const findS = id => state.sessions.find(s => s.id === id);
+const activeSession = () => state.sessions.find(s => s.id === state.activeId && s.status === 'in_progress') || state.sessions.find(s => s.status === 'in_progress');
+const doneSets = ex => (ex.sets || []).filter(x => x.done);
+const doneSessions = () => state.sessions.filter(s => s.status === 'done')
+  .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.completedAt || 0) - (a.completedAt || 0));
+const volume = s => s.exercises.reduce((t, e) => t + doneSets(e).reduce((u, x) => u + (x.reps || 0) * (x.weight || 0), 0), 0);
+const knownNames = () => [...new Map(state.sessions.flatMap(s => s.exercises.map(e => [norm(e.name), e.name]))).values()].sort((a, b) => a.localeCompare(b, 'fr'));
+
+function lastPerformance(name, excludeId) {
+  const k = norm(name);
+  for (const s of doneSessions()) {
+    if (s.id === excludeId) continue;
+    const ex = s.exercises.find(e => norm(e.name) === k);
+    const ds = ex ? doneSets(ex) : [];
+    if (ds.length) return { date: s.date, sets: ds };
+  }
+  return null;
+}
+function fmtSets(sets) {
+  const g = [];
+  for (const x of sets) { const l = g[g.length - 1]; if (l && l.reps === x.reps && l.weight === x.weight) l.n++; else g.push({ n: 1, reps: x.reps, weight: x.weight }); }
+  return g.map(x => `${x.n}×${x.reps ?? '?'}${x.weight ? ' @ ' + fmtNum(x.weight) + ' kg' : ''}`).join(' · ');
+}
+function targetText(t) {
+  if (!t) return '';
+  let s;
+  if (t.setsDetail?.length) {
+    const anyW = t.setsDetail.some(d => d.weight != null);
+    s = t.setsDetail.map(d => `${d.reps ?? '?'}${d.weight != null ? '×' + fmtNum(d.weight) : ''}`).join(' / ') + (anyW ? ' kg' : ' reps');
+  } else s = `${t.sets} × ${t.reps ?? '?'}${t.weight != null ? ' @ ' + fmtNum(t.weight) + ' kg' : ''}`;
+  if (t.rpe != null) s += ` · RPE ${t.rpe}`;
+  if (t.rest) s += ` · repos ${fmtRest(t.rest)}`;
+  return s;
+}
+function prefillSets(ex, excludeId) {
+  const t = ex.target || {};
+  if (t.setsDetail?.length) return t.setsDetail.map(d => ({ reps: firstNum(d.reps), weight: d.weight ?? null, done: false }));
+  const last = lastPerformance(ex.name, excludeId);
+  if (!ex.target && last) return last.sets.map(x => ({ reps: x.reps, weight: x.weight, done: false }));
+  const n = t.sets || 3;
+  const w = t.weight ?? (last ? Math.max(...last.sets.map(x => x.weight || 0)) || null : null);
+  return Array.from({ length: n }, () => ({ reps: firstNum(t.reps), weight: w, done: false }));
+}
+
+/* ---------- import JSON (programme généré par IA) ---------- */
+function parseImport(text) {
+  text = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  if (!text) throw new Error('Rien à importer.');
+  let data;
+  try { data = JSON.parse(text); }
+  catch {
+    const a = text.search(/[\[{]/), b = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'));
+    if (a < 0 || b < a) throw new Error('Aucun JSON trouvé dans le texte.');
+    try { data = JSON.parse(text.slice(a, b + 1)); } catch (e) { throw new Error('JSON invalide : ' + e.message); }
+  }
+  const list = Array.isArray(data) ? data
+    : pick(data, 'sessions', 'seances', 'séances', 'workouts', 'programme', 'program')
+    || (pick(data, 'exercises', 'exercices') ? [data] : null);
+  if (!Array.isArray(list) || !list.length) throw new Error('Aucune séance trouvée (attendu : { "sessions": [ ... ] }).');
+  return list.map(normalizeSession);
+}
+function normalizeSession(s, i) {
+  const exs = pick(s, 'exercises', 'exercices', 'exos');
+  if (!Array.isArray(exs) || !exs.length) throw new Error(`Séance ${i + 1} : aucun exercice.`);
+  let date = pick(s, 'date', 'jour') || null;
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) { const d = new Date(date); date = isNaN(d) ? null : isoLocal(d); }
+  return {
+    id: uid(), status: 'planned', source: 'import',
+    title: String(pick(s, 'title', 'titre', 'name', 'nom') || `Séance ${i + 1}`),
+    date, notes: String(pick(s, 'notes', 'note', 'description') || ''),
+    exercises: exs.map((e, j) => normalizeExercise(e, i, j)),
+    createdAt: Date.now() + i, updatedAt: Date.now(),
+  };
+}
+function normalizeExercise(e, i, j) {
+  if (typeof e === 'string') e = { name: e };
+  const name = pick(e, 'name', 'nom', 'exercise', 'exercice');
+  if (!name) throw new Error(`Séance ${i + 1}, exercice ${j + 1} : "name" manquant.`);
+  let detail = pick(e, 'setsDetail', 'sets_detail', 'detail', 'details');
+  let setsRaw = pick(e, 'sets', 'series', 'séries');
+  if (Array.isArray(setsRaw)) { detail = setsRaw; setsRaw = setsRaw.length; }
+  detail = Array.isArray(detail) && detail.length
+    ? detail.map(d => ({ reps: pick(d, 'reps', 'repetitions', 'répétitions') ?? null, weight: num(pick(d, 'weight', 'poids', 'kg', 'charge')) }))
+    : null;
+  return {
+    id: uid(), name: String(name).trim(),
+    notes: String(pick(e, 'notes', 'note', 'consignes', 'tips') || ''),
+    target: {
+      sets: detail ? detail.length : (parseInt(setsRaw) || 3),
+      reps: pick(e, 'reps', 'repetitions', 'répétitions') ?? null,
+      weight: num(pick(e, 'weight', 'poids', 'kg', 'charge')),
+      rest: parseInt(pick(e, 'rest', 'repos', 'restSec')) || null,
+      rpe: pick(e, 'rpe', 'RPE') ?? null,
+      setsDetail: detail,
+    },
+    sets: [],
+  };
+}
+
+const FORMAT_EXAMPLE = `{
+  "sessions": [
+    {
+      "date": "2026-12-10",
+      "title": "Push — Pecs / Épaules / Triceps",
+      "notes": "Échauffement 10 min. Garder 1-2 reps en réserve.",
+      "exercises": [
+        { "name": "Développé couché", "sets": 4, "reps": "6-8", "weight": 70, "rest": 150, "notes": "Descente contrôlée" },
+        { "name": "Développé incliné haltères", "setsDetail": [ { "reps": 12, "weight": 22 }, { "reps": 10, "weight": 26 }, { "reps": 8, "weight": 28 } ], "rest": 90 },
+        { "name": "Élévations latérales", "sets": 3, "reps": 15, "weight": 8, "rest": 60, "rpe": 8 },
+        { "name": "Dips", "sets": 3, "reps": "max", "weight": null, "rest": 90 }
+      ]
+    }
+  ]
+}`;
+
+/* ---------- exports ---------- */
+function historyExport(limit) {
+  const list = doneSessions().slice(0, limit || undefined);
+  return {
+    format: 'seances-historique-v1', exportedAt: new Date().toISOString(), unit: 'kg',
+    sessions: list.map(s => ({
+      date: s.date, title: s.title, durationMin: s.durationMin ?? null, notes: s.notes || '',
+      exercises: s.exercises.filter(e => doneSets(e).length).map(e => ({
+        name: e.name, target: e.target ? targetText(e.target) : null,
+        sets: doneSets(e).map(x => ({ reps: x.reps, weight: x.weight })),
+      })),
+    })),
+  };
+}
+function historyText(limit) {
+  const list = doneSessions().slice(0, limit).reverse();
+  if (!list.length) return '(aucune séance enregistrée pour l\'instant)';
+  return list.map(s => {
+    const lines = [`${s.date || '?'} — ${s.title}${s.durationMin ? ` (${s.durationMin} min)` : ''}`];
+    for (const e of s.exercises) {
+      const ds = doneSets(e); if (!ds.length) continue;
+      lines.push(`  - ${e.name} : ${fmtSets(ds)}${e.target ? `   [objectif : ${targetText(e.target)}]` : ''}`);
+    }
+    if (s.notes) lines.push(`  Notes : ${s.notes.replace(/\s+/g, ' ')}`);
+    return lines.join('\n');
+  }).join('\n\n');
+}
+function buildPrompt() {
+  const n = settings.promptN || 4, h = settings.promptH || 10;
+  const planned = state.sessions.filter(s => s.status === 'planned');
+  return `Tu es mon coach de musculation. Génère mes ${n} prochaines séances en tenant compte de mon historique (progression des charges, récupération, équilibre des groupes musculaires) et de mon objectif.
+
+Mon objectif / contexte :
+${settings.goal?.trim() || '(non précisé)'}
+
+Date du jour : ${today()}
+
+Réponds UNIQUEMENT avec un JSON valide, sans texte avant ni après, exactement dans ce format :
+${FORMAT_EXAMPLE}
+
+Règles du format :
+- "date" au format AAAA-MM-JJ, ou null si pas de date précise.
+- "weight" = charge en kg (nombre). null pour un exercice au poids du corps.
+- "reps" = nombre, ou texte pour une fourchette / durée ("8-10", "45s", "max").
+- "rest" = repos entre séries en secondes.
+- "setsDetail" (optionnel) remplace "sets"/"reps"/"weight" quand les séries sont différentes (pyramide, top set + back-off).
+- "rpe" et "notes" sont optionnels.
+- Réutilise exactement les mêmes noms d'exercices que dans mon historique quand c'est le même exercice (ça me permet de suivre la progression).
+${planned.length ? `\nSéances déjà prévues et pas encore faites : ${planned.map(s => `${s.title}${s.date ? ' (' + s.date + ')' : ''}`).join(', ')}.\n` : ''}
+Mon historique (${Math.min(h, doneSessions().length)} dernières séances, de la plus ancienne à la plus récente ; notation 3×8 @ 60 kg = 3 séries de 8 reps à 60 kg) :
+
+${historyText(h)}`;
+}
+function historyCsv() {
+  const rows = [['date', 'seance', 'exercice', 'serie', 'reps', 'poids_kg']];
+  for (const s of doneSessions().slice().reverse())
+    for (const e of s.exercises) doneSets(e).forEach((x, k) => rows.push([s.date, s.title, e.name, k + 1, x.reps ?? '', x.weight ?? '']));
+  return '﻿' + rows.map(r => r.map(v => /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\n');
+}
+
+/* ---------- minuteur de repos ---------- */
+const timer = { end: 0, total: 0, int: null, go: null };
+let actx = null;
+function ensureAudio() { try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); } catch {} }
+function beep() {
+  if (!actx) return;
+  [0, 0.25].forEach(d => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+    const t = actx.currentTime + d; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    o.start(t); o.stop(t + 0.2);
+  });
+}
+function startRest(sec) {
+  clearInterval(timer.int); clearTimeout(timer.go);
+  timer.total = sec; timer.end = Date.now() + sec * 1000;
+  $('#timer').classList.remove('hidden', 'go'); $('#timerLabel').textContent = 'Repos';
+  timer.int = setInterval(tickRest, 250); tickRest();
+}
+function tickRest() {
+  const left = Math.ceil((timer.end - Date.now()) / 1000);
+  if (left <= 0) {
+    clearInterval(timer.int); timer.int = null;
+    $('#timer').classList.add('go'); $('#timerLabel').textContent = 'C\'est reparti'; $('#timerTime').textContent = '💪';
+    $('#timerBar').style.width = '100%';
+    beep(); navigator.vibrate?.([200, 100, 200]);
+    timer.go = setTimeout(() => $('#timer').classList.add('hidden'), 5000);
+    return;
+  }
+  $('#timerTime').textContent = mmss(left);
+  $('#timerBar').style.width = (100 * (1 - left / timer.total)) + '%';
+}
+setInterval(() => { const el = $('#elapsed'); const s = activeSession(); if (el && s?.startedAt) el.textContent = elapsed(s); }, 1000);
+function elapsed(s) {
+  if (!s.startedAt) return '';
+  const t = Math.max(0, Math.floor((Date.now() - s.startedAt) / 1000)), h = Math.floor(t / 3600);
+  return (h ? h + ':' + pad(Math.floor(t / 60) % 60) : Math.floor(t / 60)) + ':' + pad(t % 60);
+}
+
+/* ---------- vues ---------- */
+function planView() {
+  const inprog = state.sessions.filter(s => s.status === 'in_progress');
+  const planned = state.sessions.filter(s => s.status === 'planned')
+    .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.createdAt || 0) - (b.createdAt || 0));
+  let h = `<button class="btn primary block" data-act="newSession">+ Nouvelle séance libre</button>`;
+  if (inprog.length) h += `<h2>En cours</h2>` + inprog.map(s => sessionCard(s, true)).join('');
+  h += `<h2>À venir (${planned.length})</h2>`;
+  h += planned.length ? planned.map(s => sessionCard(s, false)).join('')
+    : `<div class="empty">Rien de prévu.<br>Va dans <b>Données</b> pour importer un programme généré par une IA,<br>ou démarre une séance libre.</div>`;
+  return h;
+}
+function sessionCard(s, inprog) {
+  const t = today(), late = !inprog && s.date && s.date < t;
+  return `<div class="card">
+    <div class="card-head">
+      <div><div class="title">${esc(s.title)}</div>
+        <div class="muted small">${fmtDate(s.date)}
+          ${s.date === t ? ' <span class="tag acc">aujourd\'hui</span>' : ''}${late ? ' <span class="tag warn">en retard</span>' : ''}${inprog ? ' <span class="tag ok">en cours</span>' : ''}</div></div>
+      ${inprog ? `<button class="btn primary" data-act="resume" data-id="${s.id}">Reprendre</button>`
+               : `<button class="btn primary" data-act="start" data-id="${s.id}">Commencer</button>`}
+    </div>
+    ${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ''}
+    <ul class="exlist">${s.exercises.map(e => `<li><span>${esc(e.name)}</span><span>${esc(e.target ? targetText(e.target) : (e.sets?.length ? e.sets.length + ' séries' : ''))}</span></li>`).join('')}</ul>
+    <div class="actions">
+      ${inprog ? '' : `<input type="date" class="mini" value="${s.date || ''}" data-change="cardDate" data-id="${s.id}" aria-label="Date prévue">`}
+      <span class="spacer"></span>
+      <button class="btn ghost small danger" data-act="delete" data-id="${s.id}">Supprimer</button>
+    </div>
+  </div>`;
+}
+
+function sessionView() {
+  const s = activeSession();
+  if (!s) return `<div class="empty">Aucune séance en cours.<br><br>
+    <button class="btn primary" data-act="newSession">Démarrer une séance libre</button><br><br>
+    <button class="btn ghost" data-act="tab" data-tab="plan">Choisir dans « À faire »</button></div>`;
+  return `
+  <div class="card">
+    <input class="title-input" value="${esc(s.title)}" data-bind="title" aria-label="Nom de la séance">
+    <div class="row2"><input type="date" value="${s.date || ''}" data-bind="date" aria-label="Date"><div class="elapsed" id="elapsed">${elapsed(s)}</div></div>
+  </div>
+  ${s.planNotes ? `<div class="note">${esc(s.planNotes)}</div>` : ''}
+  ${s.exercises.map((ex, i) => exerciseCard(s, ex, i)).join('')}
+  <div class="card add-ex">
+    <input list="exnames" id="newEx" placeholder="Ajouter un exercice…" autocomplete="off">
+    <datalist id="exnames">${knownNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <button class="btn" data-act="addEx">Ajouter</button>
+  </div>
+  <h2>Notes de séance</h2>
+  <textarea data-bind="notes" rows="3" placeholder="Ressenti, énergie, douleurs…">${esc(s.notes)}</textarea>
+  <div class="footer-actions">
+    <button class="btn ok block" data-act="finish">✓ Terminer la séance</button>
+    <button class="btn ghost danger block" data-act="delete" data-id="${s.id}">Supprimer cette séance</button>
+  </div>`;
+}
+function exerciseCard(s, ex, i) {
+  const last = lastPerformance(ex.name, s.id);
+  const done = ex.sets.filter(x => x.done).length;
+  return `<div class="card ex ${done && done === ex.sets.length ? 'complete' : ''}">
+    <div class="ex-head">
+      <input class="ex-name" value="${esc(ex.name)}" data-bind="exName" data-ex="${i}" aria-label="Nom de l'exercice">
+      <span class="count">${done}/${ex.sets.length}</span>
+    </div>
+    ${ex.target ? `<div class="target">🎯 ${esc(targetText(ex.target))}</div>` : ''}
+    ${ex.notes ? `<div class="note">${esc(ex.notes)}</div>` : ''}
+    ${last ? `<div class="last">Dernière fois (${fmtDate(last.date)}) : ${esc(fmtSets(last.sets))}</div>` : ''}
+    ${ex.sets.length ? `<div class="sets">
+      <div class="sh">#</div><div class="sh">Reps</div><div class="sh">kg</div><div></div><div></div>
+      ${ex.sets.map((st, j) => `
+        <div class="n">${j + 1}</div>
+        <input type="number" inputmode="numeric" min="0" value="${st.reps ?? ''}" data-bind="set" data-ex="${i}" data-set="${j}" data-f="reps" class="${st.done ? 'done' : ''}" aria-label="Répétitions série ${j + 1}">
+        <input type="number" inputmode="decimal" step="any" min="0" value="${st.weight ?? ''}" data-bind="set" data-ex="${i}" data-set="${j}" data-f="weight" class="${st.done ? 'done' : ''}" aria-label="Poids série ${j + 1}">
+        <button class="check ${st.done ? 'on' : ''}" data-act="toggleSet" data-ex="${i}" data-set="${j}" aria-label="Valider la série ${j + 1}">✓</button>
+        <button class="x" data-act="delSet" data-ex="${i}" data-set="${j}" aria-label="Supprimer la série ${j + 1}">×</button>`).join('')}
+    </div>` : ''}
+    <div class="ex-actions">
+      <button class="btn small" data-act="addSet" data-ex="${i}">+ Série</button>
+      <span class="spacer"></span>
+      <button class="btn ghost small" data-act="moveEx" data-ex="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Monter">↑</button>
+      <button class="btn ghost small" data-act="moveEx" data-ex="${i}" data-dir="1" ${i === s.exercises.length - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button>
+      <button class="btn ghost small danger" data-act="delEx" data-ex="${i}">Retirer</button>
+    </div>
+  </div>`;
+}
+
+function historyView() {
+  const done = doneSessions();
+  const seg = `<div class="seg">
+    <button class="${state.histMode === 'list' ? 'on' : ''}" data-act="histMode" data-mode="list">Séances</button>
+    <button class="${state.histMode === 'prog' ? 'on' : ''}" data-act="histMode" data-mode="prog">Progression</button></div>`;
+  if (!done.length) return seg + `<div class="empty">Aucune séance terminée pour l'instant.</div>`;
+  if (state.histMode === 'prog') return seg + progView();
+  const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  const week = isoLocal(d), month = today().slice(0, 7);
+  return seg + `<div class="tiles">
+      <div class="tile"><b>${done.filter(s => (s.date || '') >= week).length}</b><span>cette semaine</span></div>
+      <div class="tile"><b>${done.filter(s => (s.date || '').startsWith(month)).length}</b><span>ce mois</span></div>
+      <div class="tile"><b>${done.length}</b><span>au total</span></div>
+    </div>` + done.map(histCard).join('');
+}
+function histCard(s) {
+  const open = state.openHist.has(s.id), vol = volume(s);
+  const exs = s.exercises.filter(e => doneSets(e).length);
+  const nSets = exs.reduce((t, e) => t + doneSets(e).length, 0);
+  return `<div class="card">
+    <button class="hist-head" data-act="toggleHist" data-id="${s.id}">
+      <div><div class="title">${esc(s.title)}</div>
+        <div class="muted small">${fmtDate(s.date)} · ${exs.length} exos · ${nSets} séries${vol ? ` · ${fmtNum(vol)} kg` : ''}${s.durationMin ? ` · ${s.durationMin} min` : ''}</div></div>
+      <span class="chev">${open ? '▾' : '▸'}</span>
+    </button>
+    ${open ? `<div class="hist-body">
+      ${exs.map(e => `<div class="hx"><b>${esc(e.name)}</b><span>${esc(fmtSets(doneSets(e)))}</span></div>`).join('')}
+      ${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ''}
+      <div class="actions">
+        <button class="btn small" data-act="repeat" data-id="${s.id}">Refaire</button>
+        <button class="btn ghost small" data-act="reopen" data-id="${s.id}">Modifier</button>
+        <span class="spacer"></span>
+        <button class="btn ghost small danger" data-act="delete" data-id="${s.id}">Supprimer</button>
+      </div></div>` : ''}
+  </div>`;
+}
+function progView() {
+  const map = new Map();
+  for (const s of doneSessions().slice().reverse()) for (const e of s.exercises) {
+    const ds = doneSets(e); if (!ds.length) continue;
+    const k = norm(e.name);
+    if (!map.has(k)) map.set(k, { name: e.name, pts: [] });
+    map.get(k).pts.push({
+      date: s.date, sets: ds,
+      maxW: Math.max(...ds.map(x => x.weight || 0)),
+      maxR: Math.max(...ds.map(x => x.reps || 0)),
+      e1rm: Math.max(...ds.map(x => (x.weight || 0) * (1 + (x.reps || 0) / 30))),
+    });
+  }
+  const items = [...map.values()].sort((a, b) => (b.pts.at(-1).date || '').localeCompare(a.pts.at(-1).date || ''));
+  return items.map(it => {
+    const last = it.pts.at(-1), useW = it.pts.some(p => p.maxW > 0);
+    const vals = it.pts.map(p => useW ? p.maxW : p.maxR);
+    const best = Math.max(...vals), bestE = Math.max(...it.pts.map(p => p.e1rm));
+    return `<div class="card">
+      <div class="prog-head"><div><div class="title">${esc(it.name)}</div>
+        <div class="muted small">${it.pts.length} séance(s) · dernière ${fmtDate(last.date)}</div></div>${spark(vals.slice(-20))}</div>
+      <div class="prog-stats">
+        <div><span>Dernière fois</span><b>${esc(fmtSets(last.sets))}</b></div>
+        <div><span>Record</span><b>${useW ? fmtNum(best) + ' kg' : best + ' reps'}</b></div>
+        ${useW ? `<div><span>1RM estimé</span><b>${fmtNum(Math.round(bestE))} kg</b></div>` : ''}
+      </div></div>`;
+  }).join('');
+}
+function spark(v) {
+  if (v.length < 2) return '';
+  const w = 110, h = 34, p = 4, min = Math.min(...v), r = (Math.max(...v) - min) || 1;
+  const pts = v.map((y, i) => [p + i * (w - 2 * p) / (v.length - 1), h - p - (y - min) / r * (h - 2 * p)]);
+  const [lx, ly] = pts.at(-1);
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">
+    <polyline points="${pts.map(q => q.map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3" fill="currentColor"/></svg>`;
+}
+
+function dataView() {
+  const p = state.importPreview, nDone = doneSessions().length;
+  const nPlanned = state.sessions.filter(s => s.status === 'planned').length;
+  const nLocal = cloud() ? local.load().filter(l => !findS(l.id)).length : 0;
+  return `
+  <h2>Importer un programme</h2>
+  <div class="card">
+    <p class="muted small" style="margin-top:0">Colle le JSON généré par l'IA (ou choisis un fichier .json).</p>
+    <textarea rows="7" data-bind="importText" placeholder='{ "sessions": [ ... ] }' spellcheck="false">${esc(state.importText)}</textarea>
+    <div class="actions">
+      <label class="btn ghost small" style="margin:0;color:var(--text)">Fichier…<input type="file" accept=".json,application/json,text/plain" data-file="import" hidden></label>
+      <span class="spacer"></span>
+      <button class="btn primary" data-act="parseImport">Vérifier</button>
+    </div>
+    ${state.importError ? `<div class="err">⚠️ ${esc(state.importError)}</div>` : ''}
+    ${p ? `<div class="preview">
+      <div class="ok-msg">✓ ${p.length} séance(s) prête(s) à importer</div>
+      ${p.map(s => `<div class="pv"><b>${esc(s.title)}</b> <span class="muted small">· ${fmtDate(s.date)}</span>
+        <div class="muted small">${s.exercises.map(e => esc(e.name)).join(' · ')}</div></div>`).join('')}
+      ${nPlanned ? `<label class="checkline"><input type="checkbox" id="importReplace"> Remplacer les ${nPlanned} séance(s) prévue(s) pas encore commencée(s)</label>` : ''}
+      <div class="actions"><button class="btn ghost" data-act="cancelImport">Annuler</button><span class="spacer"></span><button class="btn primary" data-act="doImport">Importer</button></div>
+    </div>` : ''}
+  </div>
+
+  <h2>Demander un programme à une IA</h2>
+  <div class="card">
+    <label style="margin-top:0">Objectif / contexte</label>
+    <textarea rows="3" data-bind="goal" placeholder="Ex : prise de force, 3 séances/semaine (lun/mer/ven), 1 h max, salle complète, épaule gauche sensible…">${esc(settings.goal)}</textarea>
+    <div class="grid2">
+      <label>Séances à générer<input type="number" min="1" max="30" value="${settings.promptN}" data-bind="promptN"></label>
+      <label>Séances d'historique<input type="number" min="0" max="200" value="${settings.promptH}" data-bind="promptH"></label>
+    </div>
+    <button class="btn primary block" data-act="copyPrompt">Copier le prompt pour l'IA</button>
+    <p class="muted small">Colle-le dans ChatGPT, Claude, Gemini… puis recopie la réponse dans « Importer un programme ».</p>
+  </div>
+
+  <h2>Exporter ce que j'ai fait</h2>
+  <div class="card">
+    <p class="muted small" style="margin-top:0">${nDone} séance(s) terminée(s).</p>
+    <div class="actions">
+      <button class="btn" data-act="copyHistory" ${nDone ? '' : 'disabled'}>Copier JSON</button>
+      <button class="btn" data-act="downloadHistory" ${nDone ? '' : 'disabled'}>Télécharger JSON</button>
+      <button class="btn" data-act="downloadCsv" ${nDone ? '' : 'disabled'}>CSV (Excel)</button>
+    </div>
+  </div>
+
+  <h2>Sauvegarde</h2>
+  <div class="card">
+    <p class="muted small" style="margin-top:0">${cloud() ? 'Tes données sont synchronisées dans Firebase.' : 'Mode local : tes données sont uniquement dans ce navigateur. Fais des sauvegardes.'}</p>
+    <div class="actions">
+      <button class="btn" data-act="downloadBackup">Sauvegarde complète</button>
+      <label class="btn ghost" style="margin:0;color:var(--text)">Restaurer…<input type="file" accept=".json,application/json" data-file="restore" hidden></label>
+    </div>
+    ${nLocal ? `<div class="actions"><button class="btn primary block" data-act="migrateLocal">Envoyer les ${nLocal} séance(s) locales vers le cloud</button></div>` : ''}
+  </div>
+
+  <h2>Réglages</h2>
+  <div class="card">
+    <label style="margin-top:0">Repos par défaut (secondes) — utilisé si l'exercice n'en précise pas</label>
+    <input type="number" min="0" step="5" value="${settings.rest}" data-bind="rest">
+  </div>
+
+  <details class="card"><summary>Format JSON accepté</summary>
+    <pre>${esc(FORMAT_EXAMPLE)}</pre>
+    <p class="muted small">Seul <code>name</code> est obligatoire par exercice. Les clés françaises (<code>titre</code>, <code>exercices</code>, <code>series</code>, <code>poids</code>, <code>repos</code>…) sont aussi acceptées.</p>
+  </details>`;
+}
+
+function loginView() {
+  return `<div class="card login">
+    <div style="font-size:44px">🏋️</div>
+    <h2 style="margin-top:8px">Connexion</h2>
+    <p class="muted">Connecte-toi pour retrouver tes séances sur tous tes appareils.</p>
+    <button class="btn primary block" data-act="login">Se connecter avec Google</button>
+  </div>`;
+}
+
+function renderAccount() {
+  const off = navigator.onLine ? '' : '<span class="tag warn">hors ligne</span>';
+  $('#account').innerHTML = !useFirebase ? `${off}<span class="tag">mode local</span>`
+    : state.user ? `${off}<span class="email">${esc(state.user.email || '')}</span><button class="btn ghost small" data-act="logout">Déconnexion</button>`
+    : off;
+}
+function render() {
+  state.pendingRender = false;
+  renderAccount();
+  const v = $('#view'), tabs = $('#tabs');
+  if (state.fatal) { v.innerHTML = `<div class="card err">${esc(state.fatal)}</div>`; tabs.classList.add('hidden'); return; }
+  if (!state.authChecked) { v.innerHTML = '<p class="muted">Chargement…</p>'; return; }
+  if (useFirebase && !state.user) { v.innerHTML = loginView(); tabs.classList.add('hidden'); return; }
+  tabs.classList.remove('hidden');
+  if (!state.ready) { v.innerHTML = '<p class="muted">Chargement des séances…</p>'; return; }
+  if (!state.tabChosen) { state.tabChosen = true; if (activeSession()) state.tab = 'session'; }
+  tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
+  $('#sessionDot').classList.toggle('hidden', !state.sessions.some(s => s.status === 'in_progress'));
+  v.innerHTML = { plan: planView, session: sessionView, history: historyView, data: dataView }[state.tab]();
+}
+const editing = () => { const a = document.activeElement; return a && $('#view').contains(a) && a.matches('input,textarea,select'); };
+function safeRender() { if (editing()) state.pendingRender = true; else render(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (state.pendingRender && !editing()) render(); }, 0));
+function goTab(t) { state.tab = t; render(); window.scrollTo(0, 0); }
+
+/* ---------- actions ---------- */
+const actions = {
+  tab: d => goTab(d.tab),
+  async login() {
+    const provider = new fb.A.GoogleAuthProvider();
+    try { await fb.A.signInWithPopup(fb.auth, provider); }
+    catch (e) {
+      if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e.code)) await fb.A.signInWithRedirect(fb.auth, provider);
+      else if (e.code !== 'auth/popup-closed-by-user') toast('Connexion impossible : ' + e.message);
+    }
+  },
+  logout() { if (confirm('Se déconnecter ?')) { flushAll(); fb.A.signOut(fb.auth); } },
+
+  newSession() {
+    const s = { id: uid(), title: 'Séance libre', date: today(), status: 'in_progress', source: 'manual', notes: '', exercises: [], startedAt: Date.now(), createdAt: Date.now() };
+    setActive(s.id); upsert(s, false); goTab('session');
+  },
+  start(d) {
+    const s = findS(d.id);
+    s.plannedDate = s.date; s.date = today(); s.status = 'in_progress'; s.startedAt = Date.now();
+    if (s.notes && !s.planNotes) { s.planNotes = s.notes; s.notes = ''; }
+    s.exercises.forEach(ex => { if (!ex.sets?.length) ex.sets = prefillSets(ex, s.id); });
+    setActive(s.id); upsert(s, false); goTab('session');
+  },
+  resume(d) { setActive(d.id); goTab('session'); },
+  delete(d) {
+    const s = findS(d.id);
+    if (s && confirm(`Supprimer « ${s.title} » ?`)) { deleteMany([d.id]); render(); toast('Séance supprimée'); }
+  },
+
+  toggleSet(d) {
+    const s = activeSession(), ex = s.exercises[+d.ex], st = ex.sets[+d.set];
+    st.done = !st.done;
+    if (st.done) {
+      if (st.reps == null) st.reps = firstNum(ex.target?.reps);
+      ensureAudio();
+      const rest = ex.target?.rest || settings.rest;
+      if (rest > 0) startRest(rest);
+    }
+    upsert(s);
+  },
+  addSet(d) {
+    const s = activeSession(), ex = s.exercises[+d.ex], l = ex.sets.at(-1);
+    ex.sets.push(l ? { reps: l.reps, weight: l.weight, done: false } : { reps: firstNum(ex.target?.reps), weight: ex.target?.weight ?? null, done: false });
+    upsert(s);
+  },
+  delSet(d) { const s = activeSession(); s.exercises[+d.ex].sets.splice(+d.set, 1); upsert(s); },
+  addEx() {
+    const input = $('#newEx'), name = input?.value.trim();
+    if (!name) { input?.focus(); return; }
+    const s = activeSession(), ex = { id: uid(), name, notes: '', target: null, sets: [] };
+    ex.sets = prefillSets(ex, s.id);
+    s.exercises.push(ex); upsert(s);
+  },
+  delEx(d) {
+    const s = activeSession(), ex = s.exercises[+d.ex];
+    if (doneSets(ex).length && !confirm(`Retirer « ${ex.name} » et ses séries faites ?`)) return;
+    s.exercises.splice(+d.ex, 1); upsert(s);
+  },
+  moveEx(d) {
+    const s = activeSession(), i = +d.ex, j = i + +d.dir;
+    if (j < 0 || j >= s.exercises.length) return;
+    [s.exercises[i], s.exercises[j]] = [s.exercises[j], s.exercises[i]]; upsert(s);
+  },
+  finish() {
+    const s = activeSession();
+    const undone = s.exercises.flatMap(e => e.sets).filter(x => !x.done && x.reps != null);
+    if (undone.length && confirm(`${undone.length} série(s) remplie(s) mais pas cochée(s).\n\nOK = les compter comme faites\nAnnuler = les ignorer`)) undone.forEach(x => x.done = true);
+    if (!s.exercises.some(e => e.sets.some(x => x.done)) && !confirm('Aucune série validée. Terminer quand même ?')) return;
+    s.exercises.forEach(e => e.sets = e.sets.filter(x => x.done));
+    s.status = 'done'; s.completedAt = Date.now();
+    if (!s.durationMin && s.startedAt) { const m = Math.round((s.completedAt - s.startedAt) / 60000); s.durationMin = m > 0 && m < 360 ? m : null; }
+    setActive(null); actions.restStop(); state.openHist.add(s.id); state.histMode = 'list';
+    upsert(s, false); goTab('history'); toast('Séance enregistrée 💪');
+  },
+
+  histMode(d) { state.histMode = d.mode; render(); },
+  toggleHist(d) { state.openHist.has(d.id) ? state.openHist.delete(d.id) : state.openHist.add(d.id); render(); },
+  repeat(d) {
+    const s = findS(d.id);
+    const n = {
+      id: uid(), status: 'planned', source: 'repeat', title: s.title, date: null, notes: '', createdAt: Date.now(),
+      exercises: s.exercises.filter(e => doneSets(e).length).map(e => {
+        const ds = doneSets(e), same = ds.every(x => x.reps === ds[0].reps && x.weight === ds[0].weight);
+        return { id: uid(), name: e.name, notes: e.notes || '', sets: [], target: {
+          sets: ds.length, reps: ds[0].reps, weight: Math.max(...ds.map(x => x.weight || 0)) || null,
+          rest: e.target?.rest || null, rpe: null, setsDetail: same ? null : ds.map(x => ({ reps: x.reps, weight: x.weight })) } };
+      }),
+    };
+    upsert(n, false); goTab('plan'); toast('Ajoutée dans « À faire »');
+  },
+  reopen(d) { const s = findS(d.id); s.status = 'in_progress'; setActive(s.id); upsert(s, false); goTab('session'); },
+
+  parseImport() {
+    state.importError = ''; state.importPreview = null;
+    try { state.importPreview = parseImport(state.importText); } catch (e) { state.importError = e.message; }
+    render();
+  },
+  cancelImport() { state.importPreview = null; render(); },
+  doImport() {
+    const list = state.importPreview; if (!list) return;
+    if ($('#importReplace')?.checked) deleteMany(state.sessions.filter(s => s.status === 'planned').map(s => s.id));
+    state.sessions.push(...list); persistMany(list);
+    state.importPreview = null; state.importText = ''; state.importError = '';
+    goTab('plan'); toast(`${list.length} séance(s) importée(s) ✓`);
+  },
+  copyPrompt() { copy(buildPrompt()); },
+  copyHistory() { copy(JSON.stringify(historyExport(), null, 2)); },
+  downloadHistory() { download(`historique-seances-${today()}.json`, JSON.stringify(historyExport(), null, 2)); },
+  downloadCsv() { download(`historique-seances-${today()}.csv`, historyCsv(), 'text/csv;charset=utf-8'); },
+  downloadBackup() { flushAll(); download(`sauvegarde-seances-${today()}.json`, JSON.stringify({ format: 'seances-backup-v1', exportedAt: new Date().toISOString(), sessions: state.sessions }, null, 2)); },
+  migrateLocal() {
+    const news = local.load().filter(l => !findS(l.id));
+    state.sessions.push(...news); persistMany(news);
+    toast(`${news.length} séance(s) envoyée(s) ✓`);
+    if (confirm('Envoi terminé. Effacer la copie locale de ce navigateur ?')) localStorage.removeItem(LS_KEY);
+    render();
+  },
+
+  restAdd() { if (timer.int) { timer.end += 15000; timer.total += 15; tickRest(); } else startRest(15); },
+  restStop() { clearInterval(timer.int); clearTimeout(timer.go); timer.int = null; $('#timer').classList.add('hidden'); },
+};
+
+function restoreBackup(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return toast('Fichier invalide : ' + e.message); }
+  const list = (Array.isArray(data) ? data : data.sessions || []).filter(s => s && s.id && Array.isArray(s.exercises));
+  if (!list.length) return toast('Aucune séance dans ce fichier (pour un programme IA, utilise « Importer »).');
+  if (!confirm(`Restaurer ${list.length} séance(s) ? Les séances de même identifiant seront écrasées.`)) return;
+  for (const s of list) { const i = state.sessions.findIndex(x => x.id === s.id); if (i < 0) state.sessions.push(s); else state.sessions[i] = s; }
+  persistMany(list); render(); toast('Sauvegarde restaurée ✓');
+}
+
+/* ---------- événements ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const fn = actions[b.dataset.act];
+  if (fn) { e.preventDefault(); Promise.resolve(fn(b.dataset, b)).catch(onErr); }
+});
+document.addEventListener('input', e => {
+  const el = e.target, b = el.dataset?.bind; if (!b) return;
+  if (b === 'importText') { state.importText = el.value; return; }
+  if (b === 'goal') { settings.goal = el.value; return saveSettings(); }
+  if (['promptN', 'promptH', 'rest'].includes(b)) { settings[b] = parseInt(el.value) || 0; return saveSettings(); }
+  const s = activeSession(); if (!s) return;
+  if (b === 'title') s.title = el.value;
+  else if (b === 'date') s.date = el.value || null;
+  else if (b === 'notes') s.notes = el.value;
+  else if (b === 'exName') s.exercises[+el.dataset.ex].name = el.value;
+  else if (b === 'set') s.exercises[+el.dataset.ex].sets[+el.dataset.set][el.dataset.f] = num(el.value);
+  persistLater(s);
+});
+document.addEventListener('change', async e => {
+  const el = e.target;
+  if (el.dataset?.change === 'cardDate') { const s = findS(el.dataset.id); s.date = el.value || null; upsert(s); return; }
+  if (el.dataset?.file && el.files?.[0]) {
+    const text = await el.files[0].text();
+    if (el.dataset.file === 'import') { state.importText = text; actions.parseImport(); }
+    else restoreBackup(text);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'newEx') { e.preventDefault(); actions.addEx(); }
+});
+window.addEventListener('online', renderAccount);
+window.addEventListener('offline', renderAccount);
+window.addEventListener('storage', e => { if (e.key === LS_KEY && !useFirebase) { state.sessions = local.load(); safeRender(); } });
+
+/* ---------- démarrage ---------- */
+if (useFirebase) {
+  render();
+  initFirebase().catch(e => { state.fatal = 'Impossible de charger Firebase (connexion internet ? config ?) : ' + e.message; render(); });
+} else {
+  state.sessions = local.load(); state.ready = true; render();
+}
+</script>
+</body>
+</html>

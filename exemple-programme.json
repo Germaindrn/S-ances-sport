@@ -1,0 +1,35 @@
+{
+  "sessions": [
+    {
+      "date": "2026-12-10",
+      "title": "Push — Pecs / Épaules / Triceps",
+      "notes": "Échauffement 10 min. Garder 1-2 reps en réserve.",
+      "exercises": [
+        { "name": "Développé couché", "sets": 4, "reps": "6-8", "weight": 70, "rest": 150, "notes": "Descente contrôlée" },
+        { "name": "Développé incliné haltères", "setsDetail": [ { "reps": 12, "weight": 22 }, { "reps": 10, "weight": 26 }, { "reps": 8, "weight": 28 } ], "rest": 90 },
+        { "name": "Élévations latérales", "sets": 3, "reps": 15, "weight": 8, "rest": 60, "rpe": 8 },
+        { "name": "Dips", "sets": 3, "reps": "max", "weight": null, "rest": 90 }
+      ]
+    },
+    {
+      "date": "2026-12-12",
+      "title": "Pull — Dos / Biceps",
+      "exercises": [
+        { "name": "Tractions", "sets": 4, "reps": "6-8", "weight": null, "rest": 120 },
+        { "name": "Rowing barre", "sets": 4, "reps": 8, "weight": 60, "rest": 120 },
+        { "name": "Tirage poulie haute", "sets": 3, "reps": 12, "weight": 50, "rest": 90 },
+        { "name": "Curl haltères", "sets": 3, "reps": 12, "weight": 12, "rest": 60 }
+      ]
+    },
+    {
+      "date": "2026-12-14",
+      "title": "Jambes",
+      "exercises": [
+        { "name": "Squat", "setsDetail": [ { "reps": 5, "weight": 90 }, { "reps": 5, "weight": 100 }, { "reps": 3, "weight": 105 }, { "reps": 8, "weight": 85 } ], "rest": 180 },
+        { "name": "Soulevé de terre roumain", "sets": 3, "reps": 10, "weight": 70, "rest": 120 },
+        { "name": "Presse à cuisses", "sets": 3, "reps": "10-12", "weight": 140, "rest": 90 },
+        { "name": "Gainage planche", "sets": 3, "reps": "45s", "weight": null, "rest": 45 }
+      ]
+    }
+  ]
+}
