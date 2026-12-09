@@ -281,6 +281,25 @@ function applyBg() {
   document.documentElement.classList.toggle('custom-bg', !!(photo || preset));
   document.documentElement.style.setProperty('--bg-thumb', bgUrl ? `url("${bgUrl}")` : 'none');
 }
+/* ---------- réglage du verre (Liquid Glass) ---------- */
+const GLASS_DEFAULT = { tint: 'clair', blur: 26, opacity: 50, shine: 60 };
+const glassCfg = () => ({ ...GLASS_DEFAULT, ...settings.glass });
+function applyGlass() {
+  const g = glassCfg(), root = document.documentElement.style;
+  const f = g.opacity / 50, s = g.shine / 60;                        // 1 = réglage par défaut
+  // verre clair : voile blanc léger ; verre sombre : voile noir plus dense (lisible sur photo claire)
+  const [rgb, base, strong] = g.tint === 'sombre'
+    ? ['12,12,16', [.42, .30, .36], [.55, .42, .50]]
+    : ['255,255,255', [.13, .04, .07], [.20, .08, .12]];
+  const grad = a => `linear-gradient(145deg,${a.map((x, i) => `rgba(${rgb},${Math.min(.96, x * f).toFixed(3)})${i === 1 ? ' 60%' : ''}`).join(',')})`;
+  const hl = a => Math.min(.7, a * s).toFixed(3);
+  root.setProperty('--glass', grad(base));
+  root.setProperty('--glass-strong', grad(strong));
+  root.setProperty('--glass-edge', `rgba(255,255,255,${hl(.16)})`);
+  root.setProperty('--glass-shadow', `inset 0 1px 0 rgba(255,255,255,${hl(.28)}),inset 0 -1px 0 rgba(255,255,255,${hl(.05)}),inset 1px 0 0 rgba(255,255,255,${hl(.06)}),0 12px 32px rgba(0,0,0,.38)`);
+  root.setProperty('--blur', g.blur ? `blur(${g.blur}px) saturate(185%)` : 'none');
+}
+
 async function loadBgImage(file) {
   let step = 'lecture';
   const url = URL.createObjectURL(file);
@@ -949,7 +968,11 @@ function dataView() {
   <div class="card">
     <label style="margin-top:0">Repos par défaut (secondes) — utilisé si l'exercice n'en précise pas</label>
     <input type="number" min="0" step="5" value="${settings.rest}" data-bind="rest">
-    <label>Fond d'écran (sur cet appareil)</label>
+  </div>
+
+  <h2>Apparence (sur cet appareil)</h2>
+  <div class="card">
+    <label style="margin-top:0">Fond d'écran</label>
     <div class="bgs">
       ${Object.entries(BG_PRESETS).map(([k, p]) => {
         const on = k === 'default' ? (settings.bg?.type || 'default') === 'default' : settings.bg?.type === 'preset' && settings.bg.preset === k;
@@ -961,6 +984,19 @@ function dataView() {
     <input type="range" min="0" max="80" step="5" value="${settings.bg?.dim ?? 30}" data-bind="bgDim">
     <label>Flouter le fond</label>
     <input type="range" min="0" max="30" step="2" value="${settings.bg?.blur ?? 0}" data-bind="bgBlur">
+  </div>
+  <div class="card">
+    <label style="margin-top:0">Verre</label>
+    <div class="seg" style="margin-bottom:4px">
+      ${[['clair', 'Clair'], ['sombre', 'Sombre']].map(([k, n]) => `<button class="${glassCfg().tint === k ? 'on' : ''}" data-act="setGlassTint" data-tint="${k}">${n}</button>`).join('')}
+    </div>
+    <label>Flou</label>
+    <input type="range" min="0" max="40" step="2" value="${glassCfg().blur}" data-bind="glassBlur">
+    <label>Opacité</label>
+    <input type="range" min="0" max="100" step="5" value="${glassCfg().opacity}" data-bind="glassOpacity">
+    <label>Reflets</label>
+    <input type="range" min="0" max="100" step="5" value="${glassCfg().shine}" data-bind="glassShine">
+    <div class="actions"><span class="spacer"></span><button class="btn ghost small" data-act="resetGlass">Réinitialiser</button></div>
   </div>
 
   <details class="card"><summary>Format JSON accepté</summary>
@@ -1031,6 +1067,8 @@ function goTab(t) { state.tab = t; render(); window.scrollTo(0, 0); onScroll(); 
 /* ---------- actions ---------- */
 const actions = {
   tab: d => goTab(d.tab),
+  setGlassTint(d) { settings.glass = { ...glassCfg(), tint: d.tint }; saveSettings(); applyGlass(); render(); },
+  resetGlass() { delete settings.glass; saveSettings(); applyGlass(); render(); },
   setBg(d) {
     settings.bg = { ...settings.bg, type: d.preset === 'default' ? 'default' : 'preset', preset: d.preset };
     saveSettings(); applyBg(); render();
@@ -1182,6 +1220,10 @@ document.addEventListener('input', e => {
   if (b === 'cfDb' || b === 'cfKey') { state.cloudForm ??= { db: '', key: '' }; state.cloudForm[b === 'cfDb' ? 'db' : 'key'] = el.value; return; }
   if (b === 'goal') { settings.goal = el.value; return saveSettings(); }
   if (['promptN', 'promptH', 'rest'].includes(b)) { settings[b] = parseInt(el.value) || 0; return saveSettings(); }
+  if (b === 'glassBlur' || b === 'glassOpacity' || b === 'glassShine') {
+    settings.glass = { ...glassCfg(), [{ glassBlur: 'blur', glassOpacity: 'opacity', glassShine: 'shine' }[b]]: +el.value };
+    saveSettings(); return applyGlass();
+  }
   if (b === 'bgDim' || b === 'bgBlur') { settings.bg = { ...settings.bg, [b === 'bgDim' ? 'dim' : 'blur']: +el.value }; saveSettings(); return applyBg(); }
   const s = activeSession(); if (!s) return;
   if (b === 'title') s.title = el.value;
@@ -1209,6 +1251,7 @@ window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('storage', e => { if (e.key === LS_KEY) { loadLocal(); safeRender(); } });
 
 /* ---------- démarrage ---------- */
+applyGlass();
 applyBg();
 idb.get('bg').then(blob => { if (blob) { bgUrl = URL.createObjectURL(blob); applyBg(); } }).catch(() => {});
 loadLocal();
