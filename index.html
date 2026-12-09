@@ -255,32 +255,65 @@ const BG_PRESETS = {
   sunset: { name: 'Coucher', css: 'linear-gradient(165deg,#2b1055 0%,#7b2a6b 35%,#d53369 65%,#f8a531 100%)' },
   ocean: { name: 'Océan', css: 'radial-gradient(70% 50% at 80% 10%,#2ec5ff,transparent 70%),linear-gradient(165deg,#0f2027 0%,#203a43 50%,#2c5364 100%)' },
 };
+// La photo est gardée dans IndexedDB (beaucoup plus de place que localStorage)
+const idb = (() => {
+  let p;
+  const open = () => p ??= new Promise((ok, ko) => {
+    const r = indexedDB.open('seances', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  });
+  const run = (mode, fn) => open().then(db => new Promise((ok, ko) => {
+    const t = db.transaction('kv', mode), req = fn(t.objectStore('kv'));
+    t.oncomplete = () => ok(req.result); t.onerror = t.onabort = () => ko(t.error);
+  }));
+  return { get: k => run('readonly', s => s.get(k)), set: (k, v) => run('readwrite', s => s.put(v, k)) };
+})();
+let bgUrl = localStorage.getItem(LS_BG);   // ancienne version : image en data URL
+
 function applyBg() {
   const b = settings.bg || {}, el = $('#bg');
-  const photo = b.type === 'image' ? localStorage.getItem(LS_BG) : null;
+  const photo = b.type === 'image' ? bgUrl : null;
   const preset = b.type === 'preset' ? BG_PRESETS[b.preset] : null;
   el.style.background = photo ? `center / cover no-repeat url("${photo}")` : preset ? preset.css : '';
   el.style.filter = b.blur ? `blur(${b.blur}px)` : '';
   el.style.setProperty('--dim', (b.dim ?? 30) / 100);
   document.documentElement.classList.toggle('custom-bg', !!(photo || preset));
-  const thumb = localStorage.getItem(LS_BG);
-  document.documentElement.style.setProperty('--bg-thumb', thumb ? `url("${thumb}")` : 'none');
+  document.documentElement.style.setProperty('--bg-thumb', bgUrl ? `url("${bgUrl}")` : 'none');
 }
 async function loadBgImage(file) {
+  let step = 'lecture';
   const url = URL.createObjectURL(file);
   try {
-    const img = new Image(); img.src = url; await img.decode();
-    const r = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    let q = 0.82, data = c.toDataURL('image/jpeg', q);
-    while (data.length > 1.4e6 && q > 0.4) { q -= 0.12; data = c.toDataURL('image/jpeg', q); }
-    localStorage.setItem(LS_BG, data);
+    if (/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name))
+      throw new Error('format HEIC non lu par le navigateur : choisis une image JPEG ou une capture d\'écran');
+    // dimensions sans tout décoder
+    step = 'ouverture';
+    const img = new Image();
+    await new Promise((ok, ko) => { img.onload = ok; img.onerror = () => ko(new Error('format non reconnu')); img.src = url; });
+    const w = img.naturalWidth, h = img.naturalHeight, r = Math.min(1, 1800 / Math.max(w, h));
+    const cw = Math.max(1, Math.round(w * r)), ch = Math.max(1, Math.round(h * r));
+    // décodage directement à la taille réduite (évite de saturer la mémoire avec une photo de 50 Mpx)
+    step = 'redimensionnement';
+    let src = img;
+    try { src = await createImageBitmap(file, { resizeWidth: cw, resizeHeight: ch, resizeQuality: 'high' }); } catch {}
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    c.getContext('2d').drawImage(src, 0, 0, cw, ch);
+    src.close?.();
+    step = 'compression';
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+    if (!blob) throw new Error('compression impossible');
+    step = 'enregistrement';
+    await idb.set('bg', blob);
+    localStorage.removeItem(LS_BG);
+    if (bgUrl?.startsWith('blob:')) URL.revokeObjectURL(bgUrl);
+    bgUrl = URL.createObjectURL(blob);
     settings.bg = { ...settings.bg, type: 'image' }; saveSettings(); applyBg(); render();
     toast('Fond d\'écran appliqué ✓');
-  } catch (e) { toast('Image impossible à utiliser (format ou taille)'); }
-  finally { URL.revokeObjectURL(url); }
+  } catch (e) {
+    console.error('Fond d\'écran :', step, e);
+    toast(`Image impossible (${step}) : ${e?.message || e}`, 8000);
+  } finally { URL.revokeObjectURL(url); }
 }
 
 const state = {
@@ -311,9 +344,9 @@ const fmtRest = sec => sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${pad(se
 const pick = (o, ...keys) => { for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; };
 const onErr = e => { console.error(e); toast('Erreur : ' + (e?.message || e)); };
 
-function toast(msg) {
+function toast(msg, ms = 2600) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms);
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); }
@@ -1177,6 +1210,7 @@ window.addEventListener('storage', e => { if (e.key === LS_KEY) { loadLocal(); s
 
 /* ---------- démarrage ---------- */
 applyBg();
+idb.get('bg').then(blob => { if (blob) { bgUrl = URL.createObjectURL(blob); applyBg(); } }).catch(() => {});
 loadLocal();
 // Lien de synchro envoyé depuis un autre appareil : #db=<hôte>&k=<code>
 // (dans le # pour que le code ne parte jamais vers le serveur de GitHub Pages)
