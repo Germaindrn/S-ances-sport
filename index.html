@@ -112,6 +112,9 @@ details summary{cursor:pointer;font-weight:600}
 #toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px);background:#f2f3f5;color:#111;padding:10px 16px;border-radius:99px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:90vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .tagbtn{all:unset;cursor:pointer}
+.demo{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--acc);text-decoration:none;border:1px solid #22406f;border-radius:99px;padding:4px 10px}
+.demo.sm{font-size:10px;padding:1px 7px;vertical-align:middle;margin-left:4px}
+.demo:active{background:#16233a}
 .hidden{display:none!important}
 </style>
 </head>
@@ -575,13 +578,19 @@ function sessionCard(s, inprog) {
                : `<button class="btn primary" data-act="start" data-id="${s.id}">Commencer</button>`}
     </div>
     ${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ''}
-    <ul class="exlist">${s.exercises.map(e => `<li><span>${esc(e.name)}</span><span>${esc(e.target ? targetText(e.target) : (e.sets?.length ? e.sets.length + ' séries' : ''))}</span></li>`).join('')}</ul>
+    <ul class="exlist">${s.exercises.map(e => `<li><span>${esc(e.name)} ${demoLink(e.name, true)}</span><span>${esc(e.target ? targetText(e.target) : (e.sets?.length ? e.sets.length + ' séries' : ''))}</span></li>`).join('')}</ul>
     <div class="actions">
       ${inprog ? '' : `<input type="date" class="mini" value="${s.date || ''}" data-change="cardDate" data-id="${s.id}" aria-label="Date prévue">`}
       <span class="spacer"></span>
       <button class="btn ghost small danger" data-act="delete" data-id="${s.id}">Supprimer</button>
     </div>
   </div>`;
+}
+
+// Bouton ▶ : recherche de vidéos de démonstration de l'exercice
+function demoLink(name, small) {
+  const q = encodeURIComponent(`${name} exercice musculation`);
+  return `<a class="demo${small ? ' sm' : ''}" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener" title="Voir une démo" aria-label="Voir une démo de ${esc(name)}">▶${small ? '' : ' Démo'}</a>`;
 }
 
 function sessionView() {
@@ -615,6 +624,7 @@ function exerciseCard(s, ex, i) {
     <div class="ex-head">
       <input class="ex-name" value="${esc(ex.name)}" data-bind="exName" data-ex="${i}" aria-label="Nom de l'exercice">
       <span class="count">${done}/${ex.sets.length}</span>
+      ${demoLink(ex.name)}
     </div>
     ${ex.target ? `<div class="target">🎯 ${esc(targetText(ex.target))}</div>` : ''}
     ${ex.notes ? `<div class="note">${esc(ex.notes)}</div>` : ''}
