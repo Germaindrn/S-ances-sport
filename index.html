@@ -41,6 +41,11 @@ body::before{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none
   radial-gradient(40% 30% at 75% 88%,rgba(48,209,88,.25),transparent 70%),
   radial-gradient(36% 28% at 4% 70%,rgba(255,159,10,.2),transparent 70%)}
 
+/* fond personnalisé (dégradé ou photo), assombri et flouté au choix */
+#bg{position:fixed;inset:-40px;z-index:-1;pointer-events:none}
+html.custom-bg #bg::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--dim,.3))}
+html.custom-bg body::before{display:none}
+
 /* --- verre (mixin) --- */
 .card,.tile,.tabs,.timer,#toast,.empty{
   background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
@@ -173,6 +178,14 @@ input.mini{width:auto;padding:7px 10px;font-size:15px;border-radius:10px}
 .err{color:var(--red);font-size:14px;margin-top:8px;white-space:pre-wrap}
 pre{background:rgba(0,0,0,.35);padding:12px;border-radius:12px;overflow:auto;font-size:12px;margin:10px 0 0}
 details summary{cursor:pointer;font-weight:600}
+.bgs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.bgopt{position:relative;margin:0;height:80px;border-radius:16px;border:0;cursor:pointer;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;
+  padding:0 0 8px;color:#fff;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22);transition:box-shadow .2s,transform .15s}
+.bgopt:active{transform:scale(.96)}
+.bgopt span{font-size:12px;font-weight:600;background:rgba(0,0,0,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:3px 9px;border-radius:999px}
+.bgopt.on{box-shadow:0 0 0 2.5px var(--blue),0 0 16px rgba(10,132,255,.5)}
+.bgopt.photo{background:var(--bg-thumb) center / cover no-repeat rgba(118,118,128,.26)}
+input[type=range]{padding:0;background:transparent;height:30px;accent-color:var(--blue);box-shadow:none}
 code{font-size:.9em;background:var(--fill2);padding:1px 5px;border-radius:5px}
 
 /* --- minuteur de repos (capsule flottante) --- */
@@ -198,6 +211,7 @@ code{font-size:.9em;background:var(--fill2);padding:1px 5px;border-radius:5px}
 </style>
 </head>
 <body>
+<div id="bg"></div>
 <header class="top">
   <h1 id="pageTitle">Mes séances</h1>
   <div class="account" id="account"></div>
@@ -228,9 +242,46 @@ code{font-size:.9em;background:var(--fill2);padding:1px 5px;border-radius:5px}
 const FB_VERSION = '12.19.0';
 const LS_KEY = 'seances.v1', LS_TOMBS = 'seances.tombs', LS_CLOUD = 'seances.cloud';
 
-let settings = { goal: '', promptN: 4, promptH: 10, rest: 90 };
+let settings = { goal: '', promptN: 4, promptH: 10, rest: 90, bg: { type: 'default', dim: 30, blur: 0 } };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('seances.settings') || '{}')); } catch {}
 const saveSettings = () => localStorage.setItem('seances.settings', JSON.stringify(settings));
+
+/* ---------- fond d'écran (propre à chaque appareil) ---------- */
+const LS_BG = 'seances.bgImage';
+const BG_PRESETS = {
+  default: { name: 'Halos', css: 'radial-gradient(60% 45% at 15% 10%,#0a84ff,transparent 70%),radial-gradient(55% 40% at 90% 30%,#5e5ce6,transparent 70%),radial-gradient(60% 45% at 75% 95%,#30d158aa,transparent 70%),#000' },
+  aurore: { name: 'Aurore', css: 'radial-gradient(70% 50% at 20% 15%,#00c6a7,transparent 70%),radial-gradient(60% 50% at 85% 35%,#7b2ff7,transparent 70%),radial-gradient(70% 60% at 50% 100%,#1fa2ff,transparent 70%),#05050f' },
+  golf: { name: 'Golf', css: 'radial-gradient(80% 50% at 50% 0%,#7fd858,transparent 70%),linear-gradient(170deg,#1f6f3a 0%,#0f4a26 45%,#06210f 100%)' },
+  sunset: { name: 'Coucher', css: 'linear-gradient(165deg,#2b1055 0%,#7b2a6b 35%,#d53369 65%,#f8a531 100%)' },
+  ocean: { name: 'Océan', css: 'radial-gradient(70% 50% at 80% 10%,#2ec5ff,transparent 70%),linear-gradient(165deg,#0f2027 0%,#203a43 50%,#2c5364 100%)' },
+};
+function applyBg() {
+  const b = settings.bg || {}, el = $('#bg');
+  const photo = b.type === 'image' ? localStorage.getItem(LS_BG) : null;
+  const preset = b.type === 'preset' ? BG_PRESETS[b.preset] : null;
+  el.style.background = photo ? `center / cover no-repeat url("${photo}")` : preset ? preset.css : '';
+  el.style.filter = b.blur ? `blur(${b.blur}px)` : '';
+  el.style.setProperty('--dim', (b.dim ?? 30) / 100);
+  document.documentElement.classList.toggle('custom-bg', !!(photo || preset));
+  const thumb = localStorage.getItem(LS_BG);
+  document.documentElement.style.setProperty('--bg-thumb', thumb ? `url("${thumb}")` : 'none');
+}
+async function loadBgImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const r = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let q = 0.82, data = c.toDataURL('image/jpeg', q);
+    while (data.length > 1.4e6 && q > 0.4) { q -= 0.12; data = c.toDataURL('image/jpeg', q); }
+    localStorage.setItem(LS_BG, data);
+    settings.bg = { ...settings.bg, type: 'image' }; saveSettings(); applyBg(); render();
+    toast('Fond d\'écran appliqué ✓');
+  } catch (e) { toast('Image impossible à utiliser (format ou taille)'); }
+  finally { URL.revokeObjectURL(url); }
+}
 
 const state = {
   tab: 'plan', tabChosen: false,
@@ -816,7 +867,7 @@ function dataView() {
     <p class="muted small" style="margin-top:0">Colle le JSON généré par l'IA (ou choisis un fichier .json).</p>
     <textarea rows="7" data-bind="importText" placeholder='{ "sessions": [ ... ] }' spellcheck="false">${esc(state.importText)}</textarea>
     <div class="actions">
-      <label class="btn ghost small" style="margin:0;color:var(--text)">Fichier…<input type="file" accept=".json,application/json,text/plain" data-file="import" hidden></label>
+      <label class="btn ghost small" style="margin:0;color:var(--blue)">Fichier…<input type="file" accept=".json,application/json,text/plain" data-file="import" hidden></label>
       <span class="spacer"></span>
       <button class="btn primary" data-act="parseImport">Vérifier</button>
     </div>
@@ -857,7 +908,7 @@ function dataView() {
     <p class="muted small" style="margin-top:0">${cloud.cfg ? 'Tes séances sont dans ce navigateur et dans ta base Firebase.' : 'Sans synchro, tes séances sont uniquement dans ce navigateur : fais des sauvegardes.'}</p>
     <div class="actions">
       <button class="btn" data-act="downloadBackup">Sauvegarde complète</button>
-      <label class="btn ghost" style="margin:0;color:var(--text)">Restaurer…<input type="file" accept=".json,application/json" data-file="restore" hidden></label>
+      <label class="btn ghost" style="margin:0;color:var(--blue)">Restaurer…<input type="file" accept=".json,application/json" data-file="restore" hidden></label>
     </div>
   </div>
 
@@ -865,6 +916,18 @@ function dataView() {
   <div class="card">
     <label style="margin-top:0">Repos par défaut (secondes) — utilisé si l'exercice n'en précise pas</label>
     <input type="number" min="0" step="5" value="${settings.rest}" data-bind="rest">
+    <label>Fond d'écran (sur cet appareil)</label>
+    <div class="bgs">
+      ${Object.entries(BG_PRESETS).map(([k, p]) => {
+        const on = k === 'default' ? (settings.bg?.type || 'default') === 'default' : settings.bg?.type === 'preset' && settings.bg.preset === k;
+        return `<button class="bgopt ${on ? 'on' : ''}" style="background:${p.css}" data-act="setBg" data-preset="${k}"><span>${p.name}</span></button>`;
+      }).join('')}
+      <label class="bgopt photo ${settings.bg?.type === 'image' ? 'on' : ''}"><span>📷 Photo</span><input type="file" accept="image/*" data-file="bg" hidden></label>
+    </div>
+    <label>Assombrir le fond</label>
+    <input type="range" min="0" max="80" step="5" value="${settings.bg?.dim ?? 30}" data-bind="bgDim">
+    <label>Flouter le fond</label>
+    <input type="range" min="0" max="30" step="2" value="${settings.bg?.blur ?? 0}" data-bind="bgBlur">
   </div>
 
   <details class="card"><summary>Format JSON accepté</summary>
@@ -935,6 +998,10 @@ function goTab(t) { state.tab = t; render(); window.scrollTo(0, 0); onScroll(); 
 /* ---------- actions ---------- */
 const actions = {
   tab: d => goTab(d.tab),
+  setBg(d) {
+    settings.bg = { ...settings.bg, type: d.preset === 'default' ? 'default' : 'preset', preset: d.preset };
+    saveSettings(); applyBg(); render();
+  },
 
   genCode() { state.cloudForm = { ...(state.cloudForm || { db: '' }), key: newSyncCode() }; render(); },
   saveSync() {
@@ -1082,6 +1149,7 @@ document.addEventListener('input', e => {
   if (b === 'cfDb' || b === 'cfKey') { state.cloudForm ??= { db: '', key: '' }; state.cloudForm[b === 'cfDb' ? 'db' : 'key'] = el.value; return; }
   if (b === 'goal') { settings.goal = el.value; return saveSettings(); }
   if (['promptN', 'promptH', 'rest'].includes(b)) { settings[b] = parseInt(el.value) || 0; return saveSettings(); }
+  if (b === 'bgDim' || b === 'bgBlur') { settings.bg = { ...settings.bg, [b === 'bgDim' ? 'dim' : 'blur']: +el.value }; saveSettings(); return applyBg(); }
   const s = activeSession(); if (!s) return;
   if (b === 'title') s.title = el.value;
   else if (b === 'date') s.date = el.value || null;
@@ -1094,6 +1162,7 @@ document.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset?.change === 'cardDate') { const s = findS(el.dataset.id); s.date = el.value || null; upsert(s); return; }
   if (el.dataset?.file && el.files?.[0]) {
+    if (el.dataset.file === 'bg') { loadBgImage(el.files[0]); el.value = ''; return; }
     const text = await el.files[0].text();
     if (el.dataset.file === 'import') { state.importText = text; actions.parseImport(); }
     else restoreBackup(text);
@@ -1107,6 +1176,7 @@ window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('storage', e => { if (e.key === LS_KEY) { loadLocal(); safeRender(); } });
 
 /* ---------- démarrage ---------- */
+applyBg();
 loadLocal();
 // Lien de synchro envoyé depuis un autre appareil : #db=<hôte>&k=<code>
 // (dans le # pour que le code ne parte jamais vers le serveur de GitHub Pages)
