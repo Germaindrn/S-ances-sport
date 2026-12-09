@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "seances": {
+      "$code": {
+        ".read": "$code.matches(/^[A-Za-z0-9_-]{20,64}$/)",
+        ".write": "$code.matches(/^[A-Za-z0-9_-]{20,64}$/)"
+      }
+    }
+  }
+}

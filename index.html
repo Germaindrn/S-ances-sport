@@ -111,7 +111,7 @@ details summary{cursor:pointer;font-weight:600}
 .timer.go .bar{background:var(--ok)}
 #toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px);background:#f2f3f5;color:#111;padding:10px 16px;border-radius:99px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:90vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%)}
-.login{text-align:center;padding:28px 18px;margin-top:40px}
+.tagbtn{all:unset;cursor:pointer}
 .hidden{display:none!important}
 </style>
 </head>
@@ -140,26 +140,11 @@ details summary{cursor:pointer;font-weight:600}
 <div id="toast"></div>
 
 <script type="module">
-/* =====================================================================
-   CONFIG FIREBASE
-   Colle ici la config de ton projet (Console Firebase > Paramètres du
-   projet > Vos applications > Web). Laisse apiKey vide => mode local
-   (données uniquement dans ce navigateur).
-   ===================================================================== */
-const FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
-};
-const ROOT = 'seances_users';   // collection Firestore : seances_users/{uid}/sessions/{id}
-const FB_VERSION = '10.12.2';
-/* ===================================================================== */
-
-const useFirebase = !!FIREBASE_CONFIG.apiKey;
-const LS_KEY = 'seances.v1';
+/* Synchro Firebase Realtime Database : rien à configurer dans le code.
+   L'URL de la base et le code de synchro se saisissent sur chaque appareil
+   (onglet Données) et restent dans son navigateur. */
+const FB_VERSION = '12.19.0';
+const LS_KEY = 'seances.v1', LS_TOMBS = 'seances.tombs', LS_CLOUD = 'seances.cloud';
 
 let settings = { goal: '', promptN: 4, promptH: 10, rest: 90 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('seances.settings') || '{}')); } catch {}
@@ -169,7 +154,7 @@ const state = {
   tab: 'plan', tabChosen: false,
   sessions: [],
   activeId: localStorage.getItem('seances.activeId'),
-  user: null, authChecked: !useFirebase, ready: false, fatal: '',
+  tombs: {}, cloudForm: null,
   histMode: 'list', openHist: new Set(),
   importText: '', importPreview: null, importError: '',
   pendingRender: false,
@@ -208,24 +193,48 @@ function download(name, text, mime = 'application/json') {
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-/* ---------- stockage (local ou Firestore) ---------- */
-const local = {
-  load() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch { return []; } },
-  saveAll(list) { localStorage.setItem(LS_KEY, JSON.stringify(list)); },
-};
-let fb = null;                 // { auth, db, A: module auth, F: module firestore }
-let unsub = null;
+/* ---------- stockage : navigateur + synchro Firebase Realtime Database ---------- */
+// Chaque appareil garde une copie complète dans son navigateur (marche hors ligne).
+// Si une base est configurée, les séances sont aussi rangées sous
+// /seances/<code de synchro>/sessions/<id> ; en cas de conflit, la version la plus
+// récente (updatedAt) gagne. Une séance supprimée laisse une "pierre tombale"
+// { deleted: true } pour que les autres appareils la suppriment aussi.
 const timers = {};             // sauvegardes différées : id -> { s, t }
-const dirty = new Set();       // ids modifiés localement pas encore envoyés
-const cloud = () => !!(fb && state.user);
-const docRef = id => fb.F.doc(fb.db, ROOT, state.user.uid, 'sessions', id);
+const dirty = new Set();       // ids modifiés localement, pas encore enregistrés
+const cloud = { cfg: null, M: null, db: null, root: null, offs: [], connected: false, loading: false, error: '' };
+
+function loadLocal() {
+  try { state.sessions = (JSON.parse(localStorage.getItem(LS_KEY)) || []).map(fixSession); } catch { state.sessions = []; }
+  try { state.tombs = JSON.parse(localStorage.getItem(LS_TOMBS)) || {}; } catch { state.tombs = {}; }
+}
+function saveLocal() {
+  localStorage.setItem(LS_KEY, JSON.stringify(state.sessions));
+  localStorage.setItem(LS_TOMBS, JSON.stringify(state.tombs));
+}
+// La Realtime Database supprime les null et les tableaux vides, et peut rendre un
+// tableau sous forme d'objet : on remet tout d'aplomb à la lecture.
+const arr = v => Array.isArray(v) ? v.filter(x => x != null)
+  : v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]) : [];
+function fixSession(s) {
+  s.title = s.title || 'Séance'; s.date = s.date || null; s.notes = s.notes || ''; s.status = s.status || 'planned';
+  s.exercises = arr(s.exercises).map(e => ({
+    ...e, id: e.id || uid(), name: e.name || '?', notes: e.notes || '',
+    target: e.target ? {
+      sets: e.target.sets || 3, reps: e.target.reps ?? null, weight: e.target.weight ?? null,
+      rest: e.target.rest ?? null, rpe: e.target.rpe ?? null,
+      setsDetail: e.target.setsDetail ? arr(e.target.setsDetail).map(d => ({ reps: d.reps ?? null, weight: d.weight ?? null })) : null,
+    } : null,
+    sets: arr(e.sets).map(x => ({ reps: x.reps ?? null, weight: x.weight ?? null, done: !!x.done })),
+  }));
+  return s;
+}
 
 function persist(s) {
   if (timers[s.id]) { clearTimeout(timers[s.id].t); delete timers[s.id]; }
   dirty.delete(s.id);
   s.updatedAt = Date.now();
-  if (cloud()) fb.F.setDoc(docRef(s.id), clone(s)).catch(onErr);
-  else local.saveAll(state.sessions);
+  saveLocal();
+  cloudWrite({ [s.id]: clone(s) });
 }
 function persistLater(s) {
   dirty.add(s.id);
@@ -234,18 +243,20 @@ function persistLater(s) {
 }
 function persistMany(list) {
   if (!list.length) return;
-  if (cloud()) {
-    const b = fb.F.writeBatch(fb.db);
-    list.forEach(s => { s.updatedAt = Date.now(); b.set(docRef(s.id), clone(s)); });
-    b.commit().catch(onErr);
-  } else local.saveAll(state.sessions);
+  const now = Date.now(), ops = {};
+  list.forEach(s => { s.updatedAt = now; delete state.tombs[s.id]; ops[s.id] = clone(s); });
+  saveLocal(); cloudWrite(ops);
 }
 function deleteMany(ids) {
-  ids.forEach(id => { if (timers[id]) { clearTimeout(timers[id].t); delete timers[id]; } dirty.delete(id); });
+  if (!ids.length) return;
+  const now = Date.now(), ops = {};
+  ids.forEach(id => {
+    if (timers[id]) { clearTimeout(timers[id].t); delete timers[id]; }
+    dirty.delete(id); state.tombs[id] = now; ops[id] = { id, deleted: true, updatedAt: now };
+  });
   state.sessions = state.sessions.filter(s => !ids.includes(s.id));
   if (ids.includes(state.activeId)) setActive(null);
-  if (cloud()) { const b = fb.F.writeBatch(fb.db); ids.forEach(id => b.delete(docRef(id))); b.commit().catch(onErr); }
-  else local.saveAll(state.sessions);
+  saveLocal(); cloudWrite(ops);
 }
 function upsert(s, doRender = true) {
   const i = state.sessions.findIndex(x => x.id === s.id);
@@ -257,32 +268,72 @@ const flushAll = () => Object.values(timers).forEach(x => persist(x.s));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
 window.addEventListener('pagehide', flushAll);
 
-async function initFirebase() {
-  const base = `https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
-  const [appM, A, F] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
-  const app = appM.initializeApp(FIREBASE_CONFIG);
-  const auth = A.getAuth(app);
-  let db;
-  try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
-  catch { db = F.getFirestore(app); }
-  fb = { auth, db, A, F };
-  A.getRedirectResult(auth).catch(e => toast('Connexion : ' + e.message));
-  A.onAuthStateChanged(auth, user => {
-    state.user = user; state.authChecked = true;
-    unsub?.(); unsub = null; state.sessions = []; state.ready = false;
-    if (user) subscribe();
-    render();
-  });
+/* --- synchro --- */
+const getCloudCfg = () => { try { return JSON.parse(localStorage.getItem(LS_CLOUD)) || null; } catch { return null; } };
+// "https://x-default-rtdb.europe-west1.firebasedatabase.app/" -> hôte, ou null si ce n'est pas une URL de Realtime Database
+function normalizeDbHost(input) {
+  const m = String(input || '').trim().match(/^(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:firebaseio\.com|firebasedatabase\.app))\/?$/i);
+  return m ? m[1].toLowerCase() : null;
 }
-function subscribe() {
-  const col = fb.F.collection(fb.db, ROOT, state.user.uid, 'sessions');
-  unsub = fb.F.onSnapshot(col, snap => {
-    const localById = new Map(state.sessions.map(s => [s.id, s]));
-    state.sessions = snap.docs.map(d => { const r = d.data(); return dirty.has(r.id) && localById.get(r.id) ? localById.get(r.id) : r; });
-    for (const id of dirty) if (!state.sessions.some(s => s.id === id) && localById.get(id)) state.sessions.push(localById.get(id));
-    const first = !state.ready; state.ready = true;
-    if (first || !snap.metadata.hasPendingWrites) safeRender();
-  }, onErr);
+const validCode = c => /^[A-Za-z0-9_-]{20,64}$/.test(c || '');
+const newSyncCode = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, '-').replace(/\//g, '_');
+const cloudErrText = e => /permission/i.test((e && (e.code || e.message)) || '')
+  ? 'Accès refusé : publie les règles de database.rules.json dans la console Firebase.'
+  : (e && e.message) || String(e);
+
+function cloudWrite(ops) {
+  if (!cloud.root) return;
+  cloud.M.update(cloud.root, ops).catch(e => { cloud.error = cloudErrText(e); renderAccount(); });
+}
+function cloudDisconnect() {
+  cloud.offs.forEach(off => off()); cloud.offs = [];
+  if (cloud.M && cloud.db) cloud.M.goOffline(cloud.db);
+  cloud.root = null; cloud.db = null; cloud.connected = false; cloud.error = '';
+}
+async function cloudConnect() {
+  cloudDisconnect();
+  const cfg = cloud.cfg = getCloudCfg();
+  if (!cfg || !cfg.db || !validCode(cfg.key)) { cloud.cfg = null; renderAccount(); return; }
+  cloud.loading = true; renderAccount();
+  try {
+    const base = `https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
+    const [A, M] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-database.js')]);
+    const name = 'seances-' + cfg.db;
+    const app = A.getApps().find(a => a.name === name) || A.initializeApp({ databaseURL: 'https://' + cfg.db }, name);
+    cloud.M = M; cloud.db = M.getDatabase(app); M.goOnline(cloud.db);
+    cloud.root = M.ref(cloud.db, `seances/${cfg.key}/sessions`);
+    cloud.offs.push(M.onValue(M.ref(cloud.db, '.info/connected'), snap => { cloud.connected = !!snap.val(); renderAccount(); }));
+    cloud.offs.push(M.onValue(cloud.root,
+      snap => { cloud.error = ''; mergeRemote(snap.val() || {}); renderAccount(); },
+      e => { cloud.error = cloudErrText(e); renderAccount(); if (state.tab === 'data') safeRender(); }));
+  } catch (e) { cloud.error = 'SDK Firebase injoignable (hors ligne ?) : ' + e.message; }
+  cloud.loading = false; renderAccount();
+  if (state.tab === 'data') safeRender();
+}
+function mergeRemote(remote) {
+  const ops = {}; let changed = false;
+  const byId = new Map(state.sessions.map(s => [s.id, s]));
+  for (const [id, r] of Object.entries(remote)) {
+    if (!r || typeof r !== 'object') continue;
+    const rt = r.updatedAt || 0, l = byId.get(id), lt = l ? l.updatedAt || 0 : 0;
+    if (r.deleted) {
+      if (l && lt > rt) { ops[id] = clone(l); continue; }          // modifiée ici après la suppression : on la garde
+      if (l) { state.sessions = state.sessions.filter(s => s.id !== id); if (state.activeId === id) setActive(null); changed = true; }
+      if ((state.tombs[id] || 0) < rt) { state.tombs[id] = rt; changed = true; }
+      continue;
+    }
+    if (!l && (state.tombs[id] || 0) >= rt) { ops[id] = { id, deleted: true, updatedAt: state.tombs[id] }; continue; }
+    if (!l || rt > lt) {
+      if (dirty.has(id)) continue;                                   // en cours de saisie ici : la version locale partira juste après
+      const s = fixSession({ ...r, id });
+      if (l) state.sessions[state.sessions.indexOf(l)] = s; else state.sessions.push(s);
+      delete state.tombs[id]; changed = true;
+    } else if (lt > rt) ops[id] = clone(l);
+  }
+  for (const s of state.sessions) if (!(s.id in remote)) ops[s.id] = clone(s);
+  for (const [id, t] of Object.entries(state.tombs)) if (!(id in remote)) ops[id] = { id, deleted: true, updatedAt: t };
+  if (changed) { saveLocal(); safeRender(); }
+  if (Object.keys(ops).length) cloudWrite(ops);
 }
 
 /* ---------- requêtes sur les données ---------- */
@@ -664,8 +715,10 @@ function spark(v) {
 function dataView() {
   const p = state.importPreview, nDone = doneSessions().length;
   const nPlanned = state.sessions.filter(s => s.status === 'planned').length;
-  const nLocal = cloud() ? local.load().filter(l => !findS(l.id)).length : 0;
   return `
+  <h2>Synchronisation</h2>
+  ${syncSection()}
+
   <h2>Importer un programme</h2>
   <div class="card">
     <p class="muted small" style="margin-top:0">Colle le JSON généré par l'IA (ou choisis un fichier .json).</p>
@@ -709,12 +762,11 @@ function dataView() {
 
   <h2>Sauvegarde</h2>
   <div class="card">
-    <p class="muted small" style="margin-top:0">${cloud() ? 'Tes données sont synchronisées dans Firebase.' : 'Mode local : tes données sont uniquement dans ce navigateur. Fais des sauvegardes.'}</p>
+    <p class="muted small" style="margin-top:0">${cloud.cfg ? 'Tes séances sont dans ce navigateur et dans ta base Firebase.' : 'Sans synchro, tes séances sont uniquement dans ce navigateur : fais des sauvegardes.'}</p>
     <div class="actions">
       <button class="btn" data-act="downloadBackup">Sauvegarde complète</button>
       <label class="btn ghost" style="margin:0;color:var(--text)">Restaurer…<input type="file" accept=".json,application/json" data-file="restore" hidden></label>
     </div>
-    ${nLocal ? `<div class="actions"><button class="btn primary block" data-act="migrateLocal">Envoyer les ${nLocal} séance(s) locales vers le cloud</button></div>` : ''}
   </div>
 
   <h2>Réglages</h2>
@@ -729,30 +781,54 @@ function dataView() {
   </details>`;
 }
 
-function loginView() {
-  return `<div class="card login">
-    <div style="font-size:44px">🏋️</div>
-    <h2 style="margin-top:8px">Connexion</h2>
-    <p class="muted">Connecte-toi pour retrouver tes séances sur tous tes appareils.</p>
-    <button class="btn primary block" data-act="login">Se connecter avec Google</button>
+function syncSection() {
+  const cfg = cloud.cfg, f = state.cloudForm;
+  if (cfg && !f) {
+    const status = cloud.error ? `<div class="err" style="margin-top:0">⚠️ ${esc(cloud.error)}</div>`
+      : cloud.loading ? '<p class="muted small" style="margin-top:0">Connexion…</p>'
+      : cloud.connected ? '<div class="ok-msg">● Connecté : tes séances se synchronisent.</div>'
+      : '<p class="muted small" style="margin-top:0">Hors ligne : tes changements partiront au retour du réseau.</p>';
+    return `<div class="card">${status}
+      <div class="muted small">Base : <b>${esc(cfg.db)}</b><br>Code : <b>${esc(cfg.key.slice(0, 4))}…${esc(cfg.key.slice(-4))}</b></div>
+      <div class="actions">
+        <button class="btn" data-act="copySyncLink">Copier le lien pour un autre appareil</button>
+        <button class="btn ghost small" data-act="editSync">Modifier</button>
+        <span class="spacer"></span>
+        <button class="btn ghost small danger" data-act="unlinkSync">Déconnecter</button>
+      </div>
+      <p class="muted small">Le lien contient ton code de synchro : il donne accès à tes séances. Ne l'envoie qu'à toi-même.</p>
+    </div>`;
+  }
+  const v = f || { db: '', key: '' };
+  return `<div class="card">
+    <p class="muted small" style="margin-top:0">Pour retrouver tes séances sur tous tes appareils, avec ta base Firebase Realtime Database. Rien n'est écrit dans le code du site : ces infos restent dans ce navigateur.</p>
+    <label>URL de la base</label>
+    <input data-bind="cfDb" value="${esc(v.db)}" placeholder="https://mon-projet-default-rtdb.europe-west1.firebasedatabase.app" autocomplete="off" spellcheck="false">
+    <label>Code de synchro (le même sur tous tes appareils)</label>
+    <div class="add-ex">
+      <input data-bind="cfKey" value="${esc(v.key)}" placeholder="20 caractères minimum" autocomplete="off" spellcheck="false">
+      <button class="btn" data-act="genCode">Générer</button>
+    </div>
+    <div class="actions">
+      ${cfg ? '<button class="btn ghost" data-act="cancelSync">Annuler</button>' : ''}
+      <span class="spacer"></span>
+      <button class="btn primary" data-act="saveSync">Connecter</button>
+    </div>
   </div>`;
 }
 
 function renderAccount() {
-  const off = navigator.onLine ? '' : '<span class="tag warn">hors ligne</span>';
-  $('#account').innerHTML = !useFirebase ? `${off}<span class="tag">mode local</span>`
-    : state.user ? `${off}<span class="email">${esc(state.user.email || '')}</span><button class="btn ghost small" data-act="logout">Déconnexion</button>`
-    : off;
+  const tag = !cloud.cfg ? '<span class="tag">local</span>'
+    : cloud.error ? '<span class="tag warn">⚠ synchro</span>'
+    : cloud.loading ? '<span class="tag">connexion…</span>'
+    : cloud.connected ? '<span class="tag ok">● synchro</span>'
+    : '<span class="tag warn">hors ligne</span>';
+  $('#account').innerHTML = `<button class="tagbtn" data-act="tab" data-tab="data" aria-label="Synchronisation">${tag}</button>`;
 }
 function render() {
   state.pendingRender = false;
   renderAccount();
   const v = $('#view'), tabs = $('#tabs');
-  if (state.fatal) { v.innerHTML = `<div class="card err">${esc(state.fatal)}</div>`; tabs.classList.add('hidden'); return; }
-  if (!state.authChecked) { v.innerHTML = '<p class="muted">Chargement…</p>'; return; }
-  if (useFirebase && !state.user) { v.innerHTML = loginView(); tabs.classList.add('hidden'); return; }
-  tabs.classList.remove('hidden');
-  if (!state.ready) { v.innerHTML = '<p class="muted">Chargement des séances…</p>'; return; }
   if (!state.tabChosen) { state.tabChosen = true; if (activeSession()) state.tab = 'session'; }
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
   $('#sessionDot').classList.toggle('hidden', !state.sessions.some(s => s.status === 'in_progress'));
@@ -766,15 +842,26 @@ function goTab(t) { state.tab = t; render(); window.scrollTo(0, 0); }
 /* ---------- actions ---------- */
 const actions = {
   tab: d => goTab(d.tab),
-  async login() {
-    const provider = new fb.A.GoogleAuthProvider();
-    try { await fb.A.signInWithPopup(fb.auth, provider); }
-    catch (e) {
-      if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e.code)) await fb.A.signInWithRedirect(fb.auth, provider);
-      else if (e.code !== 'auth/popup-closed-by-user') toast('Connexion impossible : ' + e.message);
-    }
+
+  genCode() { state.cloudForm = { ...(state.cloudForm || { db: '' }), key: newSyncCode() }; render(); },
+  saveSync() {
+    const f = state.cloudForm || {}, host = normalizeDbHost(f.db), key = (f.key || '').trim();
+    if (!host) return toast('URL invalide : elle doit finir par firebasedatabase.app ou firebaseio.com');
+    if (!validCode(key)) return toast('Code : 20 à 64 caractères (lettres, chiffres, - ou _)');
+    flushAll();
+    localStorage.setItem(LS_CLOUD, JSON.stringify({ db: host, key }));
+    state.cloudForm = null; cloud.cfg = { db: host, key };
+    render(); cloudConnect();
   },
-  logout() { if (confirm('Se déconnecter ?')) { flushAll(); fb.A.signOut(fb.auth); } },
+  editSync() { state.cloudForm = { db: 'https://' + cloud.cfg.db, key: cloud.cfg.key }; render(); },
+  cancelSync() { state.cloudForm = null; render(); },
+  unlinkSync() {
+    if (!confirm('Arrêter la synchro sur cet appareil ?\nTes séances restent dans ce navigateur et dans la base.')) return;
+    flushAll(); localStorage.removeItem(LS_CLOUD); cloudDisconnect(); cloud.cfg = null; render();
+  },
+  copySyncLink() {
+    copy(`${location.origin}${location.pathname}#db=${encodeURIComponent(cloud.cfg.db)}&k=${encodeURIComponent(cloud.cfg.key)}`);
+  },
 
   newSession() {
     const s = { id: uid(), title: 'Séance libre', date: today(), status: 'in_progress', source: 'manual', notes: '', exercises: [], startedAt: Date.now(), createdAt: Date.now() };
@@ -874,13 +961,6 @@ const actions = {
   downloadHistory() { download(`historique-seances-${today()}.json`, JSON.stringify(historyExport(), null, 2)); },
   downloadCsv() { download(`historique-seances-${today()}.csv`, historyCsv(), 'text/csv;charset=utf-8'); },
   downloadBackup() { flushAll(); download(`sauvegarde-seances-${today()}.json`, JSON.stringify({ format: 'seances-backup-v1', exportedAt: new Date().toISOString(), sessions: state.sessions }, null, 2)); },
-  migrateLocal() {
-    const news = local.load().filter(l => !findS(l.id));
-    state.sessions.push(...news); persistMany(news);
-    toast(`${news.length} séance(s) envoyée(s) ✓`);
-    if (confirm('Envoi terminé. Effacer la copie locale de ce navigateur ?')) localStorage.removeItem(LS_KEY);
-    render();
-  },
 
   restAdd() { if (timer.int) { timer.end += 15000; timer.total += 15; tickRest(); } else startRest(15); },
   restStop() { clearInterval(timer.int); clearTimeout(timer.go); timer.int = null; $('#timer').classList.add('hidden'); },
@@ -889,7 +969,7 @@ const actions = {
 function restoreBackup(text) {
   let data;
   try { data = JSON.parse(text); } catch (e) { return toast('Fichier invalide : ' + e.message); }
-  const list = (Array.isArray(data) ? data : data.sessions || []).filter(s => s && s.id && Array.isArray(s.exercises));
+  const list = (Array.isArray(data) ? data : data.sessions || []).filter(s => s && s.id && Array.isArray(s.exercises)).map(fixSession);
   if (!list.length) return toast('Aucune séance dans ce fichier (pour un programme IA, utilise « Importer »).');
   if (!confirm(`Restaurer ${list.length} séance(s) ? Les séances de même identifiant seront écrasées.`)) return;
   for (const s of list) { const i = state.sessions.findIndex(x => x.id === s.id); if (i < 0) state.sessions.push(s); else state.sessions[i] = s; }
@@ -906,6 +986,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const el = e.target, b = el.dataset?.bind; if (!b) return;
   if (b === 'importText') { state.importText = el.value; return; }
+  if (b === 'cfDb' || b === 'cfKey') { state.cloudForm ??= { db: '', key: '' }; state.cloudForm[b === 'cfDb' ? 'db' : 'key'] = el.value; return; }
   if (b === 'goal') { settings.goal = el.value; return saveSettings(); }
   if (['promptN', 'promptH', 'rest'].includes(b)) { settings[b] = parseInt(el.value) || 0; return saveSettings(); }
   const s = activeSession(); if (!s) return;
@@ -928,17 +1009,22 @@ document.addEventListener('change', async e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'newEx') { e.preventDefault(); actions.addEx(); }
 });
-window.addEventListener('online', renderAccount);
-window.addEventListener('offline', renderAccount);
-window.addEventListener('storage', e => { if (e.key === LS_KEY && !useFirebase) { state.sessions = local.load(); safeRender(); } });
+window.addEventListener('storage', e => { if (e.key === LS_KEY) { loadLocal(); safeRender(); } });
 
 /* ---------- démarrage ---------- */
-if (useFirebase) {
-  render();
-  initFirebase().catch(e => { state.fatal = 'Impossible de charger Firebase (connexion internet ? config ?) : ' + e.message; render(); });
-} else {
-  state.sessions = local.load(); state.ready = true; render();
+loadLocal();
+// Lien de synchro envoyé depuis un autre appareil : #db=<hôte>&k=<code>
+// (dans le # pour que le code ne parte jamais vers le serveur de GitHub Pages)
+const hp = new URLSearchParams(location.hash.slice(1));
+if (hp.get('db') && hp.get('k')) {
+  const host = normalizeDbHost(hp.get('db')), key = hp.get('k');
+  if (host && validCode(key)) { localStorage.setItem(LS_CLOUD, JSON.stringify({ db: host, key })); setTimeout(() => toast('Synchro configurée sur cet appareil ✓'), 300); }
+  else setTimeout(() => toast('Lien de synchro invalide'), 300);
+  history.replaceState(null, '', location.pathname + location.search);
 }
+cloud.cfg = getCloudCfg();
+render();
+cloudConnect();
 </script>
 </body>
 </html>

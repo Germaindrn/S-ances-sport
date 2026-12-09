@@ -22,45 +22,43 @@ Une page web (un seul fichier `index.html`) pour suivre tes séances de muscu : 
 
 Le format est montré dans `exemple-programme.json`. Tu peux aussi le revoir dans l'onglet Données, sous « Format JSON accepté ».
 
-## Mise en place de Firebase
+## Synchronisation entre appareils (Firebase Realtime Database)
 
-Sans configuration, l'app marche en **mode local** : les données restent dans le navigateur de l'appareil.
+Sans synchro, l'app marche quand même : les séances restent dans le navigateur de l'appareil.
 
-1. [Console Firebase](https://console.firebase.google.com) : crée un projet ou réutilise celui de ton autre application.
-2. **Paramètres du projet → Vos applications → Web (</>)** : copie l'objet `firebaseConfig` et colle-le dans `FIREBASE_CONFIG`, en haut du `<script>` de `index.html`.
-   Cette config n'est pas secrète, tu peux la commiter : ce sont les règles Firestore qui protègent les données.
-3. **Authentication → Sign-in method** : active **Google**.
-4. **Authentication → Settings → Domaines autorisés** : ajoute `TONPSEUDO.github.io`.
-5. **Firestore Database** : crée la base, puis dans **Règles**, colle le contenu de `firestore.rules`.
-   ⚠️ Si tu réutilises ton autre projet, **ajoute** juste le bloc `match /seances_users/...` à tes règles existantes, sans les remplacer.
-   Les données sont rangées dans `seances_users/{uid}/sessions/{id}`, donc elles ne touchent pas à ton autre application.
+Rien n'est écrit dans le code : l'URL de la base et le code de synchro se saisissent sur chaque appareil, dans **Données → Synchronisation**, et restent dans son navigateur.
 
-Firestore garde aussi une copie hors-ligne : si le réseau coupe à la salle, tu peux continuer, et tout se synchronise quand la connexion revient.
+### Préparer la base (une seule fois)
 
-Si tu avais commencé en mode local, un bouton dans **Données → Sauvegarde** envoie tes séances locales vers le cloud une fois que tu es connecté.
+1. Dans la [console Firebase](https://console.firebase.google.com), crée un projet.
+2. Va dans **Realtime Database**, clique sur **Créer une base de données**, choisis une région (ex. Belgique, `europe-west1`) et le mode verrouillé.
+3. Dans l'onglet **Règles**, colle le contenu de `database.rules.json` et clique sur **Publier**.
+4. Copie l'URL de la base, affichée en haut de l'onglet **Données**. Elle ressemble à `https://mon-projet-default-rtdb.europe-west1.firebasedatabase.app`.
 
-## Mise en ligne sur GitHub Pages
+### Configurer les appareils
 
-```bash
-git init
-git add index.html firestore.rules exemple-programme.json README.md
-git commit -m "Mes séances"
-git branch -M main
-git remote add origin https://github.com/TONPSEUDO/seances.git
-git push -u origin main
-```
+1. Sur le premier appareil, va dans **Données → Synchronisation**. Colle l'URL de la base, clique sur **Générer** pour créer un code de synchro, puis sur **Connecter**.
+   Les séances déjà enregistrées sur cet appareil sont envoyées dans la base.
+2. Sur ce même appareil, clique sur **Copier le lien pour un autre appareil**, puis ouvre ce lien sur ton autre appareil : la synchro s'y configure toute seule.
+   Tu peux aussi saisir à la main la même URL et le même code.
 
-Ensuite, sur GitHub : **Settings → Pages → Source : Deploy from a branch → `main` / `(root)`**.
-Le site sera à l'adresse `https://TONPSEUDO.github.io/seances/`.
+Le code de synchro sert de mot de passe : les règles interdisent de lister la base, donc il faut connaître le code pour lire ou écrire tes séances. Garde-le pour toi.
+
+Les données sont rangées dans `seances/<code>/sessions/<id>`. Si le réseau coupe à la salle, tu peux continuer : tout part dès que la connexion revient. Si une même séance a été modifiée sur deux appareils, c'est la modification la plus récente qui est gardée.
+
+## Mise en ligne
+
+Le site est publié avec GitHub Pages depuis https://github.com/Germaindrn/S-ances-sport (Settings → Pages → `main` / `(root)`).
+Il est accessible à l'adresse https://germaindrn.github.io/S-ances-sport/.
 
 Sur ton téléphone, utilise « Ajouter à l'écran d'accueil » pour l'ouvrir comme une app.
 
 ## Tester sur ton PC
 
-La connexion Google ne marche pas si tu ouvres le fichier en double-cliquant (`file://`). Lance plutôt un petit serveur :
+Lance un petit serveur dans le dossier :
 
 ```bash
 python -m http.server 8000
 ```
 
-puis ouvre http://localhost:8000. `localhost` est autorisé par défaut dans Firebase.
+puis ouvre http://localhost:8000.
