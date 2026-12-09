@@ -467,9 +467,10 @@ function historyExport(limit) {
     format: 'seances-historique-v1', exportedAt: new Date().toISOString(), unit: 'kg',
     sessions: list.map(s => ({
       date: s.date, title: s.title, durationMin: s.durationMin ?? null, notes: s.notes || '',
-      exercises: s.exercises.filter(e => doneSets(e).length).map(e => ({
+      exercises: s.exercises.filter(e => doneSets(e).length || e.target).map(e => ({
         name: e.name, target: e.target ? targetText(e.target) : null,
         sets: doneSets(e).map(x => ({ reps: x.reps, weight: x.weight })),
+        ...(doneSets(e).length ? {} : { skipped: true }),
       })),
     })),
   };
@@ -480,8 +481,9 @@ function historyText(limit) {
   return list.map(s => {
     const lines = [`${s.date || '?'} — ${s.title}${s.durationMin ? ` (${s.durationMin} min)` : ''}`];
     for (const e of s.exercises) {
-      const ds = doneSets(e); if (!ds.length) continue;
-      lines.push(`  - ${e.name} : ${fmtSets(ds)}${e.target ? `   [objectif : ${targetText(e.target)}]` : ''}`);
+      const ds = doneSets(e);
+      if (!ds.length && !e.target) continue;
+      lines.push(`  - ${e.name} : ${ds.length ? fmtSets(ds) : 'PAS FAIT'}${e.target ? `   [prévu : ${targetText(e.target)}]` : ''}`);
     }
     if (s.notes) lines.push(`  Notes : ${s.notes.replace(/\s+/g, ' ')}`);
     return lines.join('\n');
@@ -509,7 +511,7 @@ Règles du format :
 - "rpe" et "notes" sont optionnels.
 - Réutilise exactement les mêmes noms d'exercices que dans mon historique quand c'est le même exercice (ça me permet de suivre la progression).
 ${planned.length ? `\nSéances déjà prévues et pas encore faites : ${planned.map(s => `${s.title}${s.date ? ' (' + s.date + ')' : ''}`).join(', ')}.\n` : ''}
-Mon historique (${Math.min(h, doneSessions().length)} dernières séances, de la plus ancienne à la plus récente ; notation 3×8 @ 60 kg = 3 séries de 8 reps à 60 kg) :
+Mon historique (${Math.min(h, doneSessions().length)} dernières séances, de la plus ancienne à la plus récente ; notation 3×8 @ 60 kg = 3 séries de 8 reps à 60 kg ; [prévu : …] = ce que le programme demandait, à comparer avec ce que j'ai réellement fait pour ajuster les charges, les reps et le volume ; PAS FAIT = exercice prévu mais sauté) :
 
 ${historyText(h)}`;
 }
@@ -679,6 +681,7 @@ function histCard(s) {
     </button>
     ${open ? `<div class="hist-body">
       ${exs.map(e => `<div class="hx"><b>${esc(e.name)}</b><span>${esc(fmtSets(doneSets(e)))}</span></div>`).join('')}
+      ${s.exercises.filter(e => !doneSets(e).length && e.target).map(e => `<div class="hx muted"><span style="text-align:left">${esc(e.name)}</span><span>pas fait</span></div>`).join('')}
       ${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ''}
       <div class="actions">
         <button class="btn small" data-act="repeat" data-id="${s.id}">Refaire</button>
