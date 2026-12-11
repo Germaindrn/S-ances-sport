@@ -409,7 +409,7 @@ function fixSession(s) {
       rest: e.target.rest ?? null, rpe: e.target.rpe ?? null,
       setsDetail: e.target.setsDetail ? arr(e.target.setsDetail).map(d => ({ reps: d.reps ?? null, weight: d.weight ?? null })) : null,
     } : null,
-    sets: arr(e.sets).map(x => ({ reps: x.reps ?? null, weight: x.weight ?? null, done: !!x.done })),
+    sets: arr(e.sets).map(x => ({ reps: x.reps ?? null, weight: x.weight ?? null, done: !!x.done, ...(x.edited ? { edited: true } : {}) })),
   }));
   return s;
 }
@@ -1147,14 +1147,21 @@ const actions = {
   },
   finish() {
     const s = activeSession();
-    const undone = s.exercises.flatMap(e => e.sets).filter(x => !x.done && x.reps != null);
-    if (undone.length && confirm(`${undone.length} série(s) remplie(s) mais pas cochée(s).\n\nOK = les compter comme faites\nAnnuler = les ignorer`)) undone.forEach(x => x.done = true);
+    // Séries non cochées : celles pré-remplies et jamais touchées sont ignorées d'office ;
+    // on ne pose la question que pour celles dont tu as modifié un chiffre sans cocher.
+    const edited = s.exercises.flatMap(e => e.sets).filter(x => !x.done && x.edited && x.reps != null);
+    if (edited.length) {
+      const names = s.exercises.filter(e => e.sets.some(x => !x.done && x.edited && x.reps != null)).map(e => '• ' + e.name).join('\n');
+      if (confirm(`${edited.length} série(s) modifiée(s) mais pas cochée(s) :\n${names}\n\nOK = les compter comme faites\nAnnuler = les ignorer`)) edited.forEach(x => x.done = true);
+    }
     if (!s.exercises.some(e => e.sets.some(x => x.done)) && !confirm('Aucune série validée. Terminer quand même ?')) return;
-    s.exercises.forEach(e => e.sets = e.sets.filter(x => x.done));
+    const ignored = s.exercises.reduce((t, e) => t + e.sets.filter(x => !x.done).length, 0);
+    s.exercises.forEach(e => e.sets = e.sets.filter(x => x.done).map(({ edited, ...x }) => x));
     s.status = 'done'; s.completedAt = Date.now();
     if (!s.durationMin && s.startedAt) { const m = Math.round((s.completedAt - s.startedAt) / 60000); s.durationMin = m > 0 && m < 360 ? m : null; }
     setActive(null); actions.restStop(); state.openHist.add(s.id); state.histMode = 'list';
-    upsert(s, false); goTab('history'); toast('Séance enregistrée 💪');
+    upsert(s, false); goTab('history');
+    toast(ignored ? `Séance enregistrée 💪 (${ignored} série(s) non cochée(s) ignorée(s))` : 'Séance enregistrée 💪', ignored ? 4500 : 2600);
   },
 
   histMode(d) { state.histMode = d.mode; render(); },
@@ -1230,7 +1237,7 @@ document.addEventListener('input', e => {
   else if (b === 'date') s.date = el.value || null;
   else if (b === 'notes') s.notes = el.value;
   else if (b === 'exName') s.exercises[+el.dataset.ex].name = el.value;
-  else if (b === 'set') s.exercises[+el.dataset.ex].sets[+el.dataset.set][el.dataset.f] = num(el.value);
+  else if (b === 'set') { const st = s.exercises[+el.dataset.ex].sets[+el.dataset.set]; st[el.dataset.f] = num(el.value); st.edited = true; }
   persistLater(s);
 });
 document.addEventListener('change', async e => {
