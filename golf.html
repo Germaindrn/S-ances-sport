@@ -355,9 +355,13 @@ function bestMode(cam) {
   return { maxFps, maxFps720 };
 }
 
+// Temps de pose effectivement appliqué (tolérance 15 %). Certains téléphones (Honor) appliquent bien
+// le réglage mais renvoient exposureMode « none » au lieu de « manual » : on accepte tout sauf l'auto.
+function expoApplied(e) {
+  return e.mode !== 'continuous' && e.obtenu != null && Math.abs(e.obtenu - e.vise) / e.vise < .15;
+}
 function shortestShutter(cam) {
-  // temps de pose effectivement appliqué (tolérance 15 %)
-  const good = cam.expo.filter(e => e.mode === 'manual' && e.obtenu != null && Math.abs(e.obtenu - e.vise) / e.vise < .15);
+  const good = cam.expo.filter(expoApplied);
   if (!good.length) return null;
   return good.reduce((a, b) => (b.obtenu < a.obtenu ? b : a));
 }
@@ -434,7 +438,7 @@ function render() {
     if (c.expo.length) {
       h += `<table><tr><th>Pose visée</th><th>Obtenue</th><th>Im/s</th><th>Lumin.</th></tr>
       ${c.expo.map(e => e.erreur ? `<tr><td>${shutter(e.vise)}</td><td colspan="3" class="low">${esc(e.erreur)}</td></tr>`
-        : `<tr><td>${shutter(e.vise)}</td><td class="${e.mode === 'manual' && Math.abs(e.obtenu - e.vise) / e.vise < .15 ? 'good' : 'mid'}">${shutter(e.obtenu)}${e.mode !== 'manual' ? ' (auto)' : ''}</td><td class="num ${fpsClass(e.mesure)}">${e.mesure ?? '?'}</td><td class="num">${e.luma ?? '?'} %</td></tr>`).join('')}
+        : `<tr><td>${shutter(e.vise)}</td><td class="${expoApplied(e) ? 'good' : 'mid'}">${shutter(e.obtenu)}${e.mode === 'continuous' ? ' (auto)' : ''}</td><td class="num ${fpsClass(e.mesure)}">${e.mesure ?? '?'}</td><td class="num">${e.luma ?? '?'} %</td></tr>`).join('')}
       </table><p class="muted small" style="margin:8px 0 0">Luminosité en auto : ${c.lumaAuto ?? '?'} %. Si elle chute beaucoup en pose courte, il faudra monter l'ISO (image plus granuleuse).</p>`;
     } else if (c.expoErreur) {
       h += `<p class="low small">${esc(c.expoErreur)}</p>`;
