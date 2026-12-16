@@ -1,8 +1,8 @@
 // Permet d'ouvrir l'app sans réseau (salle de sport) et de l'installer.
 // Pages du site : réseau d'abord (pour avoir les mises à jour), copie en cache
 // si le réseau ne répond pas en 4 s. SDK Firebase : cache d'abord (version figée).
-const CACHE = 'seances-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'seances-v2';
+const SHELL = ['./', './index.html', './golf.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
