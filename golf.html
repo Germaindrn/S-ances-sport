@@ -239,9 +239,11 @@ function lumaOf(video) {
   } catch { return null; }
 }
 
-function openCam(deviceId, m) {
+// zoom: true demande l'accès au zoom (sinon Chrome ne l'expose pas dans les capacités).
+function openCam(deviceId, m, zoom = false) {
   const video = { deviceId: { exact: deviceId } };
   if (m) Object.assign(video, { width: { ideal: m.w }, height: { ideal: m.h }, frameRate: { ideal: m.fps } });
+  if (zoom) video.zoom = true;
   return navigator.mediaDevices.getUserMedia({ video, audio: false });
 }
 
@@ -255,11 +257,11 @@ function pickCaps(c) {
 }
 
 async function testCamera(dev, video) {
-  const cam = { nom: dev.label || 'Caméra sans nom', id: dev.deviceId, modes: [], expo: [] };
+  const cam = { nom: dev.label || 'Caméra sans nom', id: dev.deviceId, modes: [], expo: [], zoom: [] };
   let stream;
   try {
     progress(`${cam.nom} : ouverture…`);
-    stream = await openCam(dev.deviceId);
+    stream = await openCam(dev.deviceId, null, true).catch(() => openCam(dev.deviceId));
     const track = stream.getVideoTracks()[0];
     cam.capacites = pickCaps(track.getCapabilities?.() || {});
     cam.reglagesParDefaut = track.getSettings();
@@ -309,6 +311,33 @@ async function testCamera(dev, video) {
       }
     } catch (e) {
       cam.expoErreur = `${e.name} : ${e.message}`;
+    } finally { stopStream(s); }
+  }
+
+  // Les autres objectifs (ultra grand-angle, téléobjectif) sont souvent cachés derrière le zoom.
+  const z = caps.zoom;
+  if (z && z.max > z.min) {
+    const levels = [...new Set([z.min, 1, 2, 3, 5, 10, z.max].filter(v => v >= z.min && v <= z.max))].sort((a, b) => a - b);
+    let s;
+    try {
+      s = await openCam(dev.deviceId, { w: 1280, h: 720, fps: 60 }, true);
+      video.srcObject = s; await video.play().catch(() => {});
+      await sleep(500);
+      const track = s.getVideoTracks()[0];
+      for (const level of levels) {
+        progress(`${cam.nom} : zoom ×${level}…`);
+        try {
+          await track.applyConstraints({ advanced: [{ zoom: level }] });
+          await sleep(800);
+          const st = track.getSettings();
+          const meas = await measureFps(track, video, 1000);
+          cam.zoom.push({ vise: level, obtenu: st.zoom, mesure: meas.fps });
+        } catch (e) {
+          cam.zoom.push({ vise: level, erreur: e.name });
+        }
+      }
+    } catch (e) {
+      cam.zoomErreur = `${e.name} : ${e.message}`;
     } finally { stopStream(s); }
   }
   return cam;
@@ -382,6 +411,7 @@ function render() {
     ${r.appareil.chrome ? `<span>Navigateur</span><span>${esc(r.appareil.chrome)}</span>` : ''}
     <span>Écran</span><span>${esc(r.appareil.ecran)} · ${esc(r.appareil.rafraichissement)}</span>
     <span>Mesure</span><span>${r.appareil.mediaStreamTrackProcessor ? 'cadence de capture exacte' : 'limitée à la fréquence de l\'écran'}</span>
+    <span>Caméras vues</span><span>${(r.camerasVues || []).map(esc).join('<br>') || '?'}</span>
   </div></div>`;
 
   for (const c of r.cameras) {
@@ -408,6 +438,16 @@ function render() {
       </table><p class="muted small" style="margin:8px 0 0">Luminosité en auto : ${c.lumaAuto ?? '?'} %. Si elle chute beaucoup en pose courte, il faudra monter l'ISO (image plus granuleuse).</p>`;
     } else if (c.expoErreur) {
       h += `<p class="low small">${esc(c.expoErreur)}</p>`;
+    }
+    if (c.zoom.length) {
+      h += `<table><tr><th>Zoom visé</th><th>Obtenu</th><th>Im/s</th></tr>
+      ${c.zoom.map(z => z.erreur ? `<tr><td>×${z.vise}</td><td colspan="2" class="low">${esc(z.erreur)}</td></tr>`
+        : `<tr><td>×${z.vise}</td><td>${z.obtenu != null ? '×' + Math.round(z.obtenu * 10) / 10 : '?'}</td><td class="num ${fpsClass(z.mesure)}">${z.mesure ?? '?'}</td></tr>`).join('')}
+      </table><p class="muted small" style="margin:8px 0 0">Sous ×1 : ultra grand-angle. Vers ×2–×5 : souvent le téléobjectif. Une baisse de cadence indique un changement d'objectif.</p>`;
+    } else if (c.zoomErreur) {
+      h += `<p class="low small">${esc(c.zoomErreur)}</p>`;
+    } else if (!c.capacites?.zoom) {
+      h += `<p class="muted small" style="margin:8px 0 0">Zoom non accessible depuis le navigateur.</p>`;
     }
     h += `</div>`;
   }
@@ -446,7 +486,7 @@ async function run() {
     stopStream(await navigator.mediaDevices.getUserMedia({ video: true }));
     devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
     progress('Infos du téléphone…');
-    report = { date: new Date().toISOString(), appareil: await deviceInfo(), cameras: [] };
+    report = { date: new Date().toISOString(), appareil: await deviceInfo(), camerasVues: devices.map(d => d.label || '(sans nom)'), cameras: [] };
     const withFront = $('#withFront').checked;
     for (const dev of devices) {
       if (!withFront && isFront(dev)) continue;
