@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -92,6 +93,7 @@ fun SeancesApp(m: AppModel) {
     val prefs = m.prefs
     val full = rememberBackdrop()
     val bgOnly = rememberBackdrop()
+    val bgBlurred = rememberGraphicsLayer()
     val view = LocalView.current
     val keepOn = m.tab == Tab.SESSION && m.active != null
     LaunchedEffect(keepOn) { view.keepScreenOn = keepOn }
@@ -102,7 +104,7 @@ fun SeancesApp(m: AppModel) {
     ) {
         Box(Modifier.fillMaxSize().background(Ui.Bg)) {
             Box(Modifier.fillMaxSize().backdropSource(full)) {
-                Box(Modifier.fillMaxSize().backdropSource(bgOnly)) { Background(m) }
+                Box(Modifier.fillMaxSize().backdropSource(bgOnly, bgBlurred, cardGlassStyle().blur)) { Background(m) }
                 Pages(m)
             }
             SyncAlert(m, Modifier.align(Alignment.TopCenter), full)

@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -351,16 +352,31 @@ fun Chip(text: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Mo
  */
 @Composable
 fun Card(modifier: Modifier = Modifier, borderColor: Color? = null, content: @Composable ColumnScope.() -> Unit) {
-    val glass = Ui.onImage
-    Column(
-        modifier
-            .fillMaxWidth()
-            .padding(bottom = Space.s16)
-            .then(if (glass) Modifier.liquidGlass(LocalBgBackdrop.current, 12.dp, cardGlassStyle()) else Modifier.clip(Radius.card).background(Ui.Surface))
-            .border(1.dp, borderColor ?: if (glass) Color.Transparent else Ui.Line, Radius.card)
-            .padding(Space.s16),
-        content = content,
-    )
+    if (!Ui.onImage) {
+        Column(
+            modifier
+                .fillMaxWidth()
+                .padding(bottom = Space.s16)
+                .clip(Radius.card)
+                .background(Ui.Surface)
+                .border(1.dp, borderColor ?: Ui.Line, Radius.card)
+                .padding(Space.s16),
+            content = content,
+        )
+        return
+    }
+    // Verre : le fond flouté est dessiné dans son propre calque. Au défilement, seul ce petit calque
+    // est redessiné ; le texte du bloc (et le reste de la page) n'est pas ré-enregistré à chaque image.
+    Box(modifier.fillMaxWidth().padding(bottom = Space.s16)) {
+        Box(Modifier.matchParentSize().graphicsLayer().frostedGlass(LocalBgBackdrop.current, 12.dp, cardGlassStyle()))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(if (borderColor != null) Modifier.border(1.dp, borderColor, Radius.card) else Modifier)
+                .padding(Space.s16),
+            content = content,
+        )
+    }
 }
 
 /** Note de consigne : fond discret, rayon 8. */

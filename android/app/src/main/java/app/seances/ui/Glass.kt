@@ -19,7 +19,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -50,6 +53,8 @@ import kotlin.math.ceil
 @Stable
 class Backdrop(val layer: GraphicsLayer) {
     var origin by mutableStateOf(Offset.Zero)
+    /** Copie floutée une seule fois du calque, partagée par tous les blocs (voir [frostedGlass]). */
+    var blurred: GraphicsLayer? = null
 }
 
 @Composable
@@ -62,11 +67,18 @@ fun rememberBackdrop(): Backdrop {
 val LocalBgBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /** Enregistre ce que dessine l'élément dans [b] (puis le dessine normalement). */
-fun Modifier.backdropSource(b: Backdrop): Modifier = this
+fun Modifier.backdropSource(b: Backdrop, blurred: GraphicsLayer? = null, blur: Dp = 0.dp): Modifier = this
     .onGloballyPositioned { b.origin = it.positionInRoot() }
     .drawWithContent {
         b.layer.record { this@drawWithContent.drawContent() }
         drawLayer(b.layer)
+        if (blurred != null && Build.VERSION.SDK_INT >= 31) {
+            // Flou calculé une fois (le fond ne bouge pas au défilement) puis réutilisé par chaque bloc.
+            val r = blur.toPx()
+            blurred.renderEffect = if (r > .5f) BlurEffect(r, r, TileMode.Clamp) else null
+            blurred.record { drawLayer(b.layer) }
+            b.blurred = blurred
+        }
     }
 
 /** Réglage d'un verre. [tint] : couleur posée sur le décor flouté (alpha = force). */
@@ -102,6 +114,35 @@ data class GlassPrefs(val tint: String = "clair", val blur: Int = 26, val opacit
 }
 
 val LocalGlassPrefs = staticCompositionLocalOf { GlassPrefs() }
+
+/**
+ * Verre des blocs du contenu (fond choisi) : découpe du fond déjà flouté ([Backdrop.blurred]),
+ * teinte et liseré. Pas de flou ni de lentille par bloc : avec une dizaine de blocs, refaire un flou
+ * par bloc à chaque image du défilement faisait ramer (≈ 70 ms par image). Rendu équivalent à la PWA,
+ * dont les blocs n'ont pas de lentille non plus.
+ */
+fun Modifier.frostedGlass(backdrop: Backdrop?, cornerRadius: Dp, style: GlassStyle): Modifier = composed {
+    var pos by remember { mutableStateOf(Offset.Zero) }
+    this
+        .onGloballyPositioned { pos = it.positionInRoot() }
+        .drawBehind {
+            val cr = CornerRadius(cornerRadius.toPx().coerceAtMost(size.minDimension / 2f))
+            val bl = backdrop?.blurred
+            val rim = Brush.linearGradient(
+                listOf(Color.White.copy(alpha = .38f * style.shine), Color.White.copy(alpha = .06f * style.shine), Color.White.copy(alpha = .22f * style.shine)),
+                start = Offset.Zero, end = Offset(size.width, size.height),
+            )
+            if (bl == null || Build.VERSION.SDK_INT < 31) {
+                drawRoundRect(style.tint.copy(alpha = (style.tint.alpha + .3f).coerceAtMost(.92f)), cornerRadius = cr)
+            } else {
+                clipPath(Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, cr)) }) {
+                    translate(backdrop.origin.x - pos.x, backdrop.origin.y - pos.y) { drawLayer(bl) }
+                }
+                drawRoundRect(style.tint, cornerRadius = cr)
+            }
+            drawRoundRect(rim, cornerRadius = cr, style = Stroke(1.dp.toPx()))
+        }
+}
 
 /**
  * Dessine le verre derrière le contenu de l'élément.
