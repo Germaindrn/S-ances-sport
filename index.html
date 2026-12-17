@@ -53,16 +53,20 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 html.custom-bg #bg::after{content:"";position:absolute;inset:0;background:rgba(20,21,18,var(--dim,.3))}
 
 /* --- en-tête --- */
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;
-  padding:calc(16px + env(safe-area-inset-top)) 24px 8px;background:transparent;border-bottom:1px solid transparent;
-  transition:background-color 240ms var(--ease),box-shadow 240ms var(--ease)}
-.top h1{font:600 28px/34px var(--display);margin:0;transform-origin:left bottom;transition:transform 240ms var(--ease)}
-.top.scrolled{background:var(--bar);backdrop-filter:var(--bar-blur);-webkit-backdrop-filter:var(--bar-blur);border-bottom-color:var(--bar-edge);box-shadow:var(--bar-shadow)}
-.top.scrolled h1{transform:scale(.72)}
+/* alerte de synchro : seulement quand elle ne marche pas */
+.sync-alert{position:fixed;top:calc(8px + env(safe-area-inset-top));left:16px;right:16px;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);z-index:6;
+  display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px 0 16px;border-radius:9999px;border:1px solid var(--bar-edge);
+  background:var(--bar);box-shadow:var(--bar-shadow);backdrop-filter:var(--bar-blur);-webkit-backdrop-filter:var(--bar-blur);
+  color:var(--ink);font:600 16px var(--text);cursor:pointer;transition:opacity 240ms var(--ease),transform 240ms var(--ease)}
+.sync-alert::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
+.sync-alert.err::before{background:var(--error)}
+.sync-alert svg.i{width:20px;height:20px;color:var(--ink-2)}
+.sync-alert.hidden{display:flex!important;opacity:0;transform:translateY(-16px);pointer-events:none}
+body.alerting main{padding-top:calc(72px + env(safe-area-inset-top))}
 .account{display:flex;align-items:center;gap:8px;min-width:0}
 .tagbtn{all:unset;cursor:pointer;min-height:48px;display:flex;align-items:center}
 
-main{max-width:720px;margin:0 auto;padding:16px 24px;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 24px 16px;overflow-x:clip;transition:padding-top 240ms var(--ease)}
 h2{font:600 12px/16px var(--text);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2);margin:32px 0 8px}
 
 /* --- barre d'onglets --- */
@@ -221,7 +225,7 @@ label input{margin-top:8px}
 .prog-stats b{font-weight:600;font-variant-numeric:tabular-nums}
 
 /* --- données --- */
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;align-items:end}
 .checkline{display:flex;gap:16px;align-items:center;margin:16px 0;font:400 16px var(--text);text-transform:none;letter-spacing:0;color:var(--ink)}
 .checkline input{margin:0}
 .preview{margin-top:16px;border-top:1px solid var(--line);padding-top:8px}
@@ -231,6 +235,7 @@ label input{margin-top:8px}
 .err{color:var(--error);margin-top:8px;white-space:pre-wrap}
 pre{background:var(--bg);padding:16px;border-radius:8px;overflow:auto;font-size:12px;line-height:16px;margin:8px 0 0}
 details summary{cursor:pointer;font-weight:600;min-height:48px;display:flex;align-items:center}
+details.fmt{margin-top:16px;border-top:1px solid var(--line);padding-top:8px}
 .bgs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .bgopt{position:relative;margin:0;height:80px;border-radius:12px;border:1px solid var(--line);cursor:pointer;overflow:hidden;display:flex;align-items:flex-end;
   padding:8px;color:var(--ink);font:600 16px var(--text);text-transform:none;letter-spacing:0;background:var(--surface)}
@@ -279,21 +284,17 @@ html.custom-bg .seg button.on,html.custom-bg .chip.on{background:rgba(246,245,24
 .week.in-r,.day-list.in-r{animation:in-r 240ms var(--ease)} .week.in-l,.day-list.in-l{animation:in-l 240ms var(--ease)}
 #view > .in-r{animation:in-r 280ms var(--ease) both} #view > .in-l{animation:in-l 280ms var(--ease) both}
 #view.in-r{animation:in-r 280ms var(--ease)} #view.in-l{animation:in-l 280ms var(--ease)}
-.top h1.in-r{animation:title-r 240ms var(--ease)} .top h1.in-l{animation:title-l 240ms var(--ease)}
 /* les blocs arrivent l'un après l'autre */
 #view.in-r > *,#view.in-l > *{animation:rise 320ms var(--ease) both}
 #view > :nth-child(2){animation-delay:30ms} #view > :nth-child(3){animation-delay:60ms} #view > :nth-child(4){animation-delay:90ms} #view > :nth-child(n+5){animation-delay:120ms}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-@media (prefers-reduced-transparency:reduce){:is(html.custom-bg .card,.timer,.tabs,.top.scrolled){backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface)}}
+@media (prefers-reduced-transparency:reduce){:is(html.custom-bg .card,.timer,.tabs,.sync-alert){backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface)}}
 </style>
 </head>
 <body>
 <div id="bg"></div>
-<header class="top">
-  <h1 id="pageTitle">Mes séances</h1>
-  <div class="account" id="account"></div>
-</header>
+<button class="sync-alert hidden" id="syncAlert" data-act="tab" data-tab="data"></button>
 
 <main id="view"><p class="muted">Chargement…</p></main>
 
@@ -308,7 +309,7 @@ html.custom-bg .seg button.on,html.custom-bg .chip.on{background:rgba(246,245,24
   <button data-act="tab" data-tab="plan"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>À faire</button>
   <button data-act="tab" data-tab="session"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg>Séance<i class="dot hidden" id="sessionDot"></i></button>
   <button data-act="tab" data-tab="history"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>Historique</button>
-  <button data-act="tab" data-tab="data"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/></svg>Données</button>
+  <button data-act="tab" data-tab="data"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>Paramètres</button>
 </nav>
 
 <div id="toast"></div>
@@ -316,7 +317,7 @@ html.custom-bg .seg button.on,html.custom-bg .chip.on{background:rgba(246,245,24
 <script type="module">
 /* Synchro Firebase Realtime Database : rien à configurer dans le code.
    L'URL de la base et le code de synchro se saisissent sur chaque appareil
-   (onglet Données) et restent dans son navigateur. */
+   (onglet Paramètres) et restent dans son navigateur. */
 const FB_VERSION = '12.19.0';
 const LS_KEY = 'seances.v1', LS_TOMBS = 'seances.tombs', LS_CLOUD = 'seances.cloud';
 
@@ -908,7 +909,7 @@ function planView() {
   if (inprog.length) h += `<h2>En cours</h2>` + inprog.map((s, i) => sessionCard(s, true, i === 0)).join('');
   h += `<h2>À venir (${planned.length})</h2>`;
   h += planned.length ? planned.map((s, i) => sessionCard(s, false, !inprog.length && i === 0)).join('')
-    : `<div class="empty">Rien de prévu. Importe un programme généré par une IA dans Données, ou démarre une séance libre.</div>`;
+    : `<div class="empty">Rien de prévu. Importe un programme généré par une IA dans Paramètres, ou démarre une séance libre.</div>`;
   return h;
 }
 function sessionCard(s, inprog, main) {
@@ -1179,13 +1180,21 @@ function dataView() {
   const p = state.importPreview, nDone = doneSessions().length;
   const nPlanned = state.sessions.filter(s => s.status === 'planned').length;
   return `
-  <h2>Synchronisation</h2>
-  ${syncSection()}
-
-  <h2>Importer un programme</h2>
+  <h2>Programme par IA</h2>
   <div class="card">
-    <p class="muted small" style="margin-top:0">Colle le JSON généré par l'IA (ou choisis un fichier .json).</p>
-    <textarea rows="7" data-bind="importText" placeholder='{ "sessions": [ ... ] }' spellcheck="false">${esc(state.importText)}</textarea>
+    <div class="title">1. Demander un programme</div>
+    <label>Objectif / contexte</label>
+    <textarea rows="3" data-bind="goal" placeholder="Ex : prise de force, 3 séances/semaine (lun/mer/ven), 1 h max, salle complète, épaule gauche sensible…">${esc(settings.goal)}</textarea>
+    <div class="grid2">
+      <label>Séances à générer<input type="number" min="1" max="30" value="${settings.promptN}" data-bind="promptN"></label>
+      <label>Historique envoyé<input type="number" min="0" max="200" value="${settings.promptH}" data-bind="promptH"></label>
+    </div>
+    <button class="btn block" data-act="copyPrompt">Copier le prompt pour l'IA</button>
+    <p class="muted" style="margin-bottom:0">Colle-le dans ChatGPT, Claude, Gemini…, puis colle sa réponse ci-dessous.</p>
+  </div>
+  <div class="card">
+    <div class="title">2. Importer la réponse</div>
+    <textarea rows="6" data-bind="importText" placeholder='{ "sessions": [ ... ] }' spellcheck="false" style="margin-top:16px">${esc(state.importText)}</textarea>
     <div class="actions">
       <label class="btn ghost small" style="margin:0">Fichier…<input type="file" accept=".json,application/json,text/plain" data-file="import" hidden></label>
       <span class="spacer"></span>
@@ -1199,40 +1208,13 @@ function dataView() {
       ${nPlanned ? `<label class="checkline"><input type="checkbox" id="importReplace"> Remplacer les ${nPlanned} séance(s) prévue(s) pas encore commencée(s)</label>` : ''}
       <div class="actions"><button class="btn ghost" data-act="cancelImport">Annuler</button><span class="spacer"></span><button class="btn primary" data-act="doImport">Importer</button></div>
     </div>` : ''}
+    <details class="fmt"><summary>Format JSON accepté</summary>
+      <pre>${esc(FORMAT_EXAMPLE)}</pre>
+      <p class="muted small">Seul <code>name</code> est obligatoire par exercice. Les clés françaises (<code>titre</code>, <code>exercices</code>, <code>series</code>, <code>poids</code>, <code>repos</code>…) sont aussi acceptées.</p>
+    </details>
   </div>
 
-  <h2>Demander un programme à une IA</h2>
-  <div class="card">
-    <label style="margin-top:0">Objectif / contexte</label>
-    <textarea rows="3" data-bind="goal" placeholder="Ex : prise de force, 3 séances/semaine (lun/mer/ven), 1 h max, salle complète, épaule gauche sensible…">${esc(settings.goal)}</textarea>
-    <div class="grid2">
-      <label>Séances à générer<input type="number" min="1" max="30" value="${settings.promptN}" data-bind="promptN"></label>
-      <label>Séances d'historique<input type="number" min="0" max="200" value="${settings.promptH}" data-bind="promptH"></label>
-    </div>
-    <button class="btn block" data-act="copyPrompt">Copier le prompt pour l'IA</button>
-    <p class="muted small">Colle-le dans ChatGPT, Claude, Gemini… puis recopie la réponse dans « Importer un programme ».</p>
-  </div>
-
-  <h2>Exporter ce que j'ai fait</h2>
-  <div class="card">
-    <p class="muted small" style="margin-top:0">${nDone} séance(s) terminée(s).</p>
-    <div class="actions">
-      <button class="btn" data-act="copyHistory" ${nDone ? '' : 'disabled'}>Copier JSON</button>
-      <button class="btn" data-act="downloadHistory" ${nDone ? '' : 'disabled'}>Télécharger JSON</button>
-      <button class="btn" data-act="downloadCsv" ${nDone ? '' : 'disabled'}>CSV (Excel)</button>
-    </div>
-  </div>
-
-  <h2>Sauvegarde</h2>
-  <div class="card">
-    <p class="muted small" style="margin-top:0">${cloud.cfg ? 'Tes séances sont dans ce navigateur et dans ta base Firebase.' : 'Sans synchro, tes séances sont uniquement dans ce navigateur : fais des sauvegardes.'}</p>
-    <div class="actions">
-      <button class="btn" data-act="downloadBackup">Sauvegarde complète</button>
-      <label class="btn ghost" style="margin:0">Restaurer…<input type="file" accept=".json,application/json" data-file="restore" hidden></label>
-    </div>
-  </div>
-
-  <h2>Réglages</h2>
+  <h2>Entraînement</h2>
   <div class="card">
     <label style="margin-top:0">Repos par défaut (s)</label>
     <input type="number" min="0" step="5" value="${settings.rest}" data-bind="rest">
@@ -1252,26 +1234,39 @@ function dataView() {
     ${document.documentElement.classList.contains('custom-bg') ? `<label>Assombrir le fond</label>
     <input type="range" min="0" max="80" step="5" value="${settings.bg?.dim ?? 30}" data-bind="bgDim">
     <label>Flouter le fond</label>
-    <input type="range" min="0" max="30" step="2" value="${settings.bg?.blur ?? 0}" data-bind="bgBlur">` : '<p class="muted" style="margin-bottom:0">Avec un fond, les blocs passent en verre et se règlent ici.</p>'}
-  </div>
-  ${document.documentElement.classList.contains('custom-bg') ? `<div class="card">
-    <label style="margin-top:0">Verre</label>
+    <input type="range" min="0" max="30" step="2" value="${settings.bg?.blur ?? 0}" data-bind="bgBlur">
+    <label>Verre</label>
     <div class="seg" style="margin-bottom:8px">
       ${[['clair', 'Clair'], ['sombre', 'Sombre']].map(([k, n]) => `<button class="${glassCfg().tint === k ? 'on' : ''}" data-act="setGlassTint" data-tint="${k}">${n}</button>`).join('')}
     </div>
-    <label>Flou</label>
+    <label>Flou du verre</label>
     <input type="range" min="0" max="40" step="2" value="${glassCfg().blur}" data-bind="glassBlur">
-    <label>Opacité</label>
+    <label>Opacité du verre</label>
     <input type="range" min="0" max="100" step="5" value="${glassCfg().opacity}" data-bind="glassOpacity">
     <label>Reflets</label>
     <input type="range" min="0" max="100" step="5" value="${glassCfg().shine}" data-bind="glassShine">
-    <div class="actions"><span class="spacer"></span><button class="btn ghost small" data-act="resetGlass">Réinitialiser</button></div>
-  </div>` : ''}
+    <div class="actions"><span class="spacer"></span><button class="btn ghost small" data-act="resetGlass">Réinitialiser le verre</button></div>` : '<p class="muted" style="margin-bottom:0">Avec un fond, les blocs passent en verre et se règlent ici.</p>'}
+  </div>
 
-  <details class="card"><summary>Format JSON accepté</summary>
-    <pre>${esc(FORMAT_EXAMPLE)}</pre>
-    <p class="muted small">Seul <code>name</code> est obligatoire par exercice. Les clés françaises (<code>titre</code>, <code>exercices</code>, <code>series</code>, <code>poids</code>, <code>repos</code>…) sont aussi acceptées.</p>
-  </details>`;
+  <h2>Synchronisation</h2>
+  ${syncSection()}
+
+  <h2>Exporter et sauvegarder</h2>
+  <div class="card">
+    <div class="title">Historique</div>
+    <p class="muted" style="margin:0">${nDone} séance(s) terminée(s), pour une IA ou un tableur.</p>
+    <div class="actions">
+      <button class="btn small" data-act="copyHistory" ${nDone ? '' : 'disabled'}>Copier JSON</button>
+      <button class="btn small" data-act="downloadHistory" ${nDone ? '' : 'disabled'}>Fichier JSON</button>
+      <button class="btn small" data-act="downloadCsv" ${nDone ? '' : 'disabled'}>CSV (Excel)</button>
+    </div>
+    <div class="title" style="margin-top:24px;padding-top:16px;border-top:1px solid var(--line)">Sauvegarde complète</div>
+    <p class="muted" style="margin:0">${cloud.cfg ? 'Tes séances sont dans ce navigateur et dans ta base Firebase.' : 'Sans synchro, tes séances sont uniquement dans ce navigateur : fais des sauvegardes.'}</p>
+    <div class="actions">
+      <button class="btn small" data-act="downloadBackup">Sauvegarder</button>
+      <label class="btn ghost small" style="margin:0">Restaurer…<input type="file" accept=".json,application/json" data-file="restore" hidden></label>
+    </div>
+  </div>`;
 }
 
 function syncSection() {
@@ -1310,13 +1305,21 @@ function syncSection() {
   </div>`;
 }
 
+// Rien quand la synchro marche ; une alerte quand elle est coupée, en erreur ou hors ligne depuis plus de 4 s.
+let offlineSince = 0;
 function renderAccount() {
-  const tag = !cloud.cfg ? '<span class="tag">local</span>'
-    : cloud.error ? '<span class="tag warn">synchro</span>'
-    : cloud.loading ? '<span class="tag">connexion…</span>'
-    : cloud.connected ? '<span class="tag ok">synchro</span>'
-    : '<span class="tag warn">hors ligne</span>';
-  $('#account').innerHTML = `<button class="tagbtn" data-act="tab" data-tab="data" aria-label="Synchronisation">${tag}</button>`;
+  const offline = cloud.cfg && !cloud.error && !cloud.loading && !cloud.connected;
+  if (!offline) offlineSince = 0;
+  else if (!offlineSince) { offlineSince = Date.now(); setTimeout(renderAccount, 4100); }
+  const msg = !cloud.cfg ? 'Synchro inactive'
+    : cloud.error ? 'Synchro en erreur'
+    : offline && Date.now() - offlineSince > 4000 ? 'Hors ligne'
+    : '';
+  const el = $('#syncAlert'), show = !!msg && state.tab !== 'data';
+  if (msg) el.innerHTML = esc(msg) + `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
+  el.classList.toggle('err', !!cloud.error);
+  el.classList.toggle('hidden', !show);
+  document.body.classList.toggle('alerting', show);
 }
 function render() {
   state.pendingRender = false;
@@ -1324,7 +1327,6 @@ function render() {
   const v = $('#view'), tabs = $('#tabs');
   if (!state.tabChosen) { state.tabChosen = true; if (activeSession()) state.tab = 'session'; }
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
-  $('#pageTitle').textContent = state.tab === 'plan' && state.editId ? 'Modifier' : { plan: 'À faire', session: 'Séance', history: 'Historique', data: 'Données' }[state.tab];
   $('#sessionDot').classList.toggle('hidden', !state.sessions.some(s => s.status === 'in_progress'));
   v.innerHTML = { plan: planView, session: sessionView, history: historyView, data: dataView }[state.tab]();
   movePill();
@@ -1336,7 +1338,7 @@ document.addEventListener('focusout', () => setTimeout(() => { if (state.pending
 const TAB_ORDER = ['plan', 'session', 'history', 'data'];
 // 1 = la nouvelle page arrive par la droite, -1 = par la gauche
 let slideT;
-function slide(dir, els = [$('#view'), $('#pageTitle')]) {
+function slide(dir, els = [$('#view')]) {
   if (!dir) return;
   els = els.filter(Boolean);
   for (const el of els) { el.classList.remove('in-r', 'in-l'); void el.offsetWidth; el.classList.add(dir > 0 ? 'in-r' : 'in-l'); }
@@ -1629,7 +1631,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'newEx') { e.preventDefault(); actions.addEx(); }
   if (e.key === 'Enter' && e.target.id === 'peNewEx') { e.preventDefault(); actions.peAddEx(); }
 });
-const onScroll = () => $('.top').classList.toggle('scrolled', window.scrollY > 10);
+const onScroll = () => {};
 window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('storage', e => { if (e.key === LS_KEY) { loadLocal(); safeRender(); } });
 
