@@ -203,6 +203,14 @@ code{font-size:.9em;background:var(--fill2);padding:1px 5px;border-radius:5px}
   color:var(--label);padding:12px 20px;border-radius:999px;font-size:15px;font-weight:600;background:var(--glass-strong);
   opacity:0;pointer-events:none;transition:opacity .3s,transform .35s cubic-bezier(.2,.9,.3,1.2);z-index:20;max-width:90vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+#toast.actionable{pointer-events:auto}
+.toast-btn{all:unset;margin-left:14px;color:var(--blue);font-weight:700;cursor:pointer;padding:2px 4px}
+
+/* --- édition d'une séance à venir --- */
+.edit-bar{display:flex;align-items:center;margin-bottom:10px}
+.pe-grid{display:grid;grid-template-columns:.8fr 1.6fr 1fr 1fr;gap:8px;margin-top:4px}
+.pe-grid label{margin:8px 0 0;font-size:12px}
+.pe-grid input{text-align:center;padding:9px 4px;font:600 17px var(--rounded)}
 .hidden{display:none!important}
 
 @media (prefers-reduced-transparency: reduce){
@@ -363,9 +371,16 @@ const fmtRest = sec => sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${pad(se
 const pick = (o, ...keys) => { for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; };
 const onErr = e => { console.error(e); toast('Erreur : ' + (e?.message || e)); };
 
-function toast(msg, ms = 2600) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms);
+// action facultative : { label, fn } affiche un bouton dans la notification (ex. « Annuler »)
+function toast(msg, ms = 2600, action) {
+  const t = $('#toast'); t.textContent = msg;
+  if (action) {
+    const b = document.createElement('button'); b.className = 'toast-btn'; b.textContent = action.label;
+    b.onclick = () => { clearTimeout(toast.t); t.classList.remove('show', 'actionable'); action.fn(); };
+    t.append(b);
+  }
+  t.classList.toggle('actionable', !!action); t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show', 'actionable'), ms);
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); }
@@ -741,6 +756,9 @@ function elapsed(s) {
 
 /* ---------- vues ---------- */
 function planView() {
+  const ed = state.editId && findS(state.editId);
+  if (ed && ed.status === 'planned') return planEditView(ed);
+  state.editId = null;
   const inprog = state.sessions.filter(s => s.status === 'in_progress');
   const planned = state.sessions.filter(s => s.status === 'planned')
     .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.createdAt || 0) - (b.createdAt || 0));
@@ -763,10 +781,53 @@ function sessionCard(s, inprog) {
     </div>
     ${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ''}
     <ul class="exlist">${s.exercises.map(e => `<li><span>${esc(e.name)} ${demoLink(e.name, true)}</span><span>${esc(e.target ? targetText(e.target) : (e.sets?.length ? e.sets.length + ' séries' : ''))}</span></li>`).join('')}</ul>
-    <div class="actions">
-      ${inprog ? '' : `<input type="date" class="mini" value="${s.date || ''}" data-change="cardDate" data-id="${s.id}" aria-label="Date prévue">`}
+    ${inprog ? '' : `<div class="actions"><span class="spacer"></span><button class="btn small" data-act="editPlan" data-id="${s.id}">Modifier</button></div>`}
+  </div>`;
+}
+
+// Éditeur d'une séance à venir : tout est enregistré au fil de la saisie
+function planEditView(s) {
+  return `
+  <div class="edit-bar"><button class="btn ghost" data-act="closeEdit">‹ À faire</button></div>
+  <div class="card">
+    <input class="title-input" value="${esc(s.title)}" data-bind="pe" data-f="title" aria-label="Nom de la séance">
+    <div class="row2"><input type="date" value="${s.date || ''}" data-bind="pe" data-f="date" aria-label="Date prévue"></div>
+    <label>Consignes de la séance</label>
+    <textarea rows="2" data-bind="pe" data-f="notes" placeholder="Échauffement, consignes…">${esc(s.notes)}</textarea>
+  </div>
+  ${s.exercises.map((e, i) => planExCard(s, e, i)).join('')}
+  <div class="card add-ex">
+    <input list="exnames" id="peNewEx" placeholder="Ajouter un exercice…" autocomplete="off">
+    <datalist id="exnames">${knownNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <button class="btn" data-act="peAddEx">Ajouter</button>
+  </div>
+  <p class="muted small" style="margin:4px 16px">Les modifications sont enregistrées au fur et à mesure.</p>
+  <div class="footer-actions">
+    <button class="btn primary block" data-act="closeEdit">Terminé</button>
+    <button class="btn ghost danger block" data-act="delete" data-id="${s.id}">Supprimer cette séance</button>
+  </div>`;
+}
+function planExCard(s, e, i) {
+  const t = e.target || {}, f = (k, attrs) => `data-bind="pex" data-ex="${i}" data-f="${k}" ${attrs}`;
+  return `<div class="card">
+    <div class="ex-head">
+      <input class="ex-name" value="${esc(e.name)}" ${f('name', '')} aria-label="Nom de l'exercice">
+      ${demoLink(e.name)}
+    </div>
+    ${t.setsDetail?.length ? `<div class="last">Séries détaillées : ${esc(targetText(t))}. Changer séries, reps ou kg les remplace par des séries identiques.</div>` : ''}
+    <div class="pe-grid">
+      <label>Séries<input type="number" inputmode="numeric" min="1" value="${t.sets ?? ''}" ${f('sets', '')}></label>
+      <label>Reps<input value="${esc(t.reps ?? '')}" placeholder="10-12" ${f('reps', '')}></label>
+      <label>kg<input type="number" inputmode="decimal" step="any" min="0" value="${t.weight ?? ''}" ${f('weight', '')}></label>
+      <label>Repos (s)<input type="number" inputmode="numeric" min="0" step="5" value="${t.rest ?? ''}" ${f('rest', '')}></label>
+    </div>
+    <label>Consigne</label>
+    <input value="${esc(e.notes)}" placeholder="Optionnel" ${f('notes', '')}>
+    <div class="ex-actions">
       <span class="spacer"></span>
-      <button class="btn ghost small danger" data-act="delete" data-id="${s.id}">Supprimer</button>
+      <button class="btn ghost small" data-act="peMoveEx" data-ex="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Monter">↑</button>
+      <button class="btn ghost small" data-act="peMoveEx" data-ex="${i}" data-dir="1" ${i === s.exercises.length - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button>
+      <button class="btn ghost small danger" data-act="peDelEx" data-ex="${i}">Retirer</button>
     </div>
   </div>`;
 }
@@ -1055,7 +1116,7 @@ function render() {
   const v = $('#view'), tabs = $('#tabs');
   if (!state.tabChosen) { state.tabChosen = true; if (activeSession()) state.tab = 'session'; }
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
-  $('#pageTitle').textContent = { plan: 'À faire', session: 'Séance', history: 'Historique', data: 'Données' }[state.tab];
+  $('#pageTitle').textContent = state.tab === 'plan' && state.editId ? 'Modifier' : { plan: 'À faire', session: 'Séance', history: 'Historique', data: 'Données' }[state.tab];
   $('#sessionDot').classList.toggle('hidden', !state.sessions.some(s => s.status === 'in_progress'));
   v.innerHTML = { plan: planView, session: sessionView, history: historyView, data: dataView }[state.tab]();
 }
@@ -1108,7 +1169,39 @@ const actions = {
   resume(d) { setActive(d.id); goTab('session'); },
   delete(d) {
     const s = findS(d.id);
-    if (s && confirm(`Supprimer « ${s.title} » ?`)) { deleteMany([d.id]); render(); toast('Séance supprimée'); }
+    if (!s || !confirm(`Supprimer « ${s.title} » ?`)) return;
+    const copy = clone(s), wasActive = state.activeId === s.id;
+    if (state.editId === s.id) state.editId = null;
+    deleteMany([d.id]); render();
+    toast('Séance supprimée', 8000, { label: 'Annuler', fn: () => {
+      state.sessions.push(copy); persistMany([copy]);
+      if (wasActive) setActive(copy.id);
+      render(); toast('Séance restaurée ✓');
+    } });
+  },
+
+  editPlan(d) { state.editId = d.id; render(); window.scrollTo(0, 0); onScroll(); },
+  closeEdit() {
+    const s = findS(state.editId); if (s && timers[s.id]) persist(s);
+    state.editId = null; render(); window.scrollTo(0, 0); onScroll();
+  },
+  peAddEx() {
+    const s = findS(state.editId), input = $('#peNewEx'), name = input?.value.trim();
+    if (!s || !name) return input?.focus();
+    const last = lastPerformance(name);   // reprend ce que tu as fait la dernière fois, s'il existe
+    s.exercises.push({ id: uid(), name, notes: '', sets: [], target: {
+      sets: last ? last.sets.length : 3, reps: last ? last.sets[0].reps : 10,
+      weight: last ? Math.max(...last.sets.map(x => x.weight || 0)) || null : null, rest: null, rpe: null, setsDetail: null } });
+    upsert(s);
+  },
+  peDelEx(d) {
+    const s = findS(state.editId), e = s?.exercises[+d.ex];
+    if (e && confirm(`Retirer « ${e.name} » de la séance ?`)) { s.exercises.splice(+d.ex, 1); upsert(s); }
+  },
+  peMoveEx(d) {
+    const s = findS(state.editId), i = +d.ex, j = i + +d.dir;
+    if (!s || j < 0 || j >= s.exercises.length) return;
+    [s.exercises[i], s.exercises[j]] = [s.exercises[j], s.exercises[i]]; upsert(s);
   },
 
   toggleSet(d) {
@@ -1232,6 +1325,25 @@ document.addEventListener('input', e => {
     saveSettings(); return applyGlass();
   }
   if (b === 'bgDim' || b === 'bgBlur') { settings.bg = { ...settings.bg, [b === 'bgDim' ? 'dim' : 'blur']: +el.value }; saveSettings(); return applyBg(); }
+  if (b === 'pe' || b === 'pex') {                      // éditeur d'une séance à venir
+    const s = findS(state.editId); if (!s) return;
+    const f = el.dataset.f;
+    if (b === 'pe') s[f] = f === 'date' ? (el.value || null) : el.value;
+    else {
+      const e = s.exercises[+el.dataset.ex];
+      if (f === 'name' || f === 'notes') e[f] = el.value;
+      else {
+        e.target ??= { sets: 3, reps: null, weight: null, rest: null, rpe: null, setsDetail: null };
+        const v = el.value.trim();
+        if (f === 'sets') e.target.sets = parseInt(v) || 1;
+        else if (f === 'rest') e.target.rest = parseInt(v) || null;
+        else if (f === 'weight') e.target.weight = num(v);
+        else e.target.reps = v === '' ? null : /^\d+$/.test(v) ? +v : v;
+        if (f !== 'rest') e.target.setsDetail = null;
+      }
+    }
+    return persistLater(s);
+  }
   const s = activeSession(); if (!s) return;
   if (b === 'title') s.title = el.value;
   else if (b === 'date') s.date = el.value || null;
@@ -1252,6 +1364,7 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'newEx') { e.preventDefault(); actions.addEx(); }
+  if (e.key === 'Enter' && e.target.id === 'peNewEx') { e.preventDefault(); actions.peAddEx(); }
 });
 const onScroll = () => $('.top').classList.toggle('scrolled', window.scrollY > 10);
 window.addEventListener('scroll', onScroll, { passive: true });
