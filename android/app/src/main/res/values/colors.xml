@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fond de l'icône : même noir que icon-512.png de la PWA. -->
+    <color name="icon_bg">#111214</color>
+</resources>

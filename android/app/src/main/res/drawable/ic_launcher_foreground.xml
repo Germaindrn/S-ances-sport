@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Haltère, même dessin que l'icône de la PWA (icon-512.png). Zone utile : 66 dp centrés sur 108.
+  Sert aussi de calque monochrome : le téléphone peut le recolorer (icônes à thème, Honor / Android 13+).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M27.2,45.2h1.6a2.4,2.4 0,0 1,2.4,2.4v12.8a2.4,2.4 0,0 1,-2.4,2.4h-1.6a2.4,2.4 0,0 1,-2.4,-2.4v-12.8a2.4,2.4 0,0 1,2.4,-2.4z M36,40.8h2.8a3.2,3.2 0,0 1,3.2,3.2v20a3.2,3.2 0,0 1,-3.2,3.2h-2.8a3.2,3.2 0,0 1,-3.2,-3.2v-20a3.2,3.2 0,0 1,3.2,-3.2z M43.6,51.2h20.8v6.4h-20.8z M69.2,40.8h2.8a3.2,3.2 0,0 1,3.2,3.2v20a3.2,3.2 0,0 1,-3.2,3.2h-2.8a3.2,3.2 0,0 1,-3.2,-3.2v-20a3.2,3.2 0,0 1,3.2,-3.2z M79.2,45.2h1.6a2.4,2.4 0,0 1,2.4,2.4v12.8a2.4,2.4 0,0 1,-2.4,2.4h-1.6a2.4,2.4 0,0 1,-2.4,-2.4v-12.8a2.4,2.4 0,0 1,2.4,-2.4z" />
+</vector>
