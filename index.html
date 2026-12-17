@@ -265,6 +265,19 @@ code{font-size:14px;background:var(--bg);padding:0 4px;border-radius:4px}
 
 /* --- édition d'une séance à venir --- */
 .edit-bar{display:flex;align-items:center;margin:-8px -16px 8px}
+
+/* --- paramètres : liste + sous-pages --- */
+.page-title{font:700 28px/34px var(--display);letter-spacing:-.01em;margin:8px 0 24px}
+.set-list{padding:0 16px}
+.set-row{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:16px;width:100%;min-height:72px;padding:8px 0;cursor:pointer}
+.set-row + .set-row{border-top:1px solid var(--line)}
+.set-row > span{flex:1;min-width:0}
+.set-row b{display:block;font-weight:600}
+.set-row small{display:flex;align-items:flex-start;gap:8px;font-size:16px;color:var(--ink-2)}
+.set-row small.warn::before,.set-row small.err::before{content:"";width:8px;height:8px;margin-top:8px;border-radius:50%;background:var(--warn);flex:none}
+.set-row small.err::before{background:var(--error)}
+.set-row svg.i{width:24px;height:24px;color:var(--ink-3);flex:none}
+.set-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 .pe-grid{display:grid;grid-template-columns:.8fr 1.6fr 1fr 1fr;gap:8px;margin-top:8px}
 .pe-grid label{margin:8px 0 0}
 .pe-grid input{text-align:center;padding:0 4px;font:600 20px var(--display);font-variant-numeric:tabular-nums;min-width:0}
@@ -294,7 +307,7 @@ html.custom-bg .seg button.on,html.custom-bg .chip.on{background:rgba(246,245,24
 </head>
 <body>
 <div id="bg"></div>
-<button class="sync-alert hidden" id="syncAlert" data-act="tab" data-tab="data"></button>
+<button class="sync-alert hidden" id="syncAlert" data-act="openSettings" data-page="sync"></button>
 
 <main id="view"><p class="muted">Chargement…</p></main>
 
@@ -1176,11 +1189,38 @@ function spark(v) {
     <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3" fill="currentColor"/></svg>`;
 }
 
+const SET_PAGES = [
+  ['ia', 'Programme par IA'], ['training', 'Entraînement'], ['look', 'Apparence'],
+  ['sync', 'Synchronisation'], ['export', 'Exporter et sauvegarder'],
+];
+// Paramètres : une liste courte, chaque thème dans sa sous-page (même organisation que l'app Android).
 function dataView() {
-  const p = state.importPreview, nDone = doneSessions().length;
+  const page = state.setPage;
+  if (page && SET_PAGES.some(([k]) => k === page)) {
+    const title = SET_PAGES.find(([k]) => k === page)[1];
+    return `<div class="edit-bar"><button class="btn ghost" data-act="closeSettings">${icon('left')}Paramètres</button></div>
+    <h1 class="page-title">${title}</h1>` + { ia: setIaView, training: setTrainingView, look: setLookView, sync: syncSection, export: setExportView }[page]();
+  }
+  state.setPage = null;
+  const nDone = doneSessions().length, bg = settings.bg || {};
+  const sync = !cloud.cfg ? ['warn', 'Inactive : séances sur cet appareil seulement']
+    : cloud.error ? ['err', 'En erreur']
+    : cloud.connected ? ['', 'Active'] : ['', 'Hors ligne'];
+  const sub = {
+    ia: ['', 'Demander un programme, importer la réponse'],
+    training: ['', `Repos par défaut : ${settings.rest} s`],
+    look: ['', bg.type === 'image' ? 'Fond : photo' : bg.type === 'preset' && bg.preset !== 'default' ? 'Fond : ' + (BG_PRESETS[bg.preset]?.name || '') : 'Fond uni'],
+    sync,
+    export: ['', `${nDone} séance(s) terminée(s)`],
+  };
+  return `<h1 class="page-title">Paramètres</h1>
+  <div class="card set-list">${SET_PAGES.map(([k, t]) => `<button class="set-row" data-act="openSettings" data-page="${k}">
+    <span><b>${t}</b><small class="${sub[k][0]}">${esc(sub[k][1])}</small></span>${icon('right')}</button>`).join('')}</div>`;
+}
+function setIaView() {
+  const p = state.importPreview;
   const nPlanned = state.sessions.filter(s => s.status === 'planned').length;
   return `
-  <h2>Programme par IA</h2>
   <div class="card">
     <div class="title">1. Demander un programme</div>
     <label>Objectif / contexte</label>
@@ -1214,14 +1254,20 @@ function dataView() {
     </details>
   </div>
 
-  <h2>Entraînement</h2>
+`;
+}
+function setTrainingView() {
+  return `
   <div class="card">
     <label style="margin-top:0">Repos par défaut (s)</label>
     <input type="number" min="0" step="5" value="${settings.rest}" data-bind="rest">
     <p class="muted" style="margin-bottom:0">Utilisé quand l'exercice n'en précise pas.</p>
   </div>
 
-  <h2>Apparence (sur cet appareil)</h2>
+`;
+}
+function setLookView() {
+  return `
   <div class="card">
     <label style="margin-top:0">Fond d'écran</label>
     <div class="bgs">
@@ -1248,10 +1294,11 @@ function dataView() {
     <div class="actions"><span class="spacer"></span><button class="btn ghost small" data-act="resetGlass">Réinitialiser le verre</button></div>` : '<p class="muted" style="margin-bottom:0">Avec un fond, les blocs passent en verre et se règlent ici.</p>'}
   </div>
 
-  <h2>Synchronisation</h2>
-  ${syncSection()}
-
-  <h2>Exporter et sauvegarder</h2>
+`;
+}
+function setExportView() {
+  const nDone = doneSessions().length;
+  return `
   <div class="card">
     <div class="title">Historique</div>
     <p class="muted" style="margin:0">${nDone} séance(s) terminée(s), pour une IA ou un tableur.</p>
@@ -1351,13 +1398,24 @@ function movePill() {
 }
 window.addEventListener('resize', movePill);
 function goTab(t) {
+  if (t === state.tab) {
+    // Toucher l'onglet déjà actif ramène à sa page principale.
+    if (state.editId) return actions.closeEdit();
+    if (state.setPage) return actions.closeSettings();
+  }
   const dir = Math.sign(TAB_ORDER.indexOf(t) - TAB_ORDER.indexOf(state.tab));
+  if (dir) { state.editId = null; state.setPage = null; }
   state.tab = t; render(); window.scrollTo(0, 0); onScroll(); slide(dir);
 }
 
 /* ---------- actions ---------- */
 const actions = {
   tab: d => goTab(d.tab),
+  openSettings(d) {
+    if (state.tab !== 'data') { state.tab = 'data'; state.editId = null; }
+    state.setPage = d.page; render(); window.scrollTo(0, 0); onScroll(); slide(1);
+  },
+  closeSettings() { state.setPage = null; state.cloudForm = null; render(); window.scrollTo(0, 0); onScroll(); slide(-1); },
   setGlassTint(d) { settings.glass = { ...glassCfg(), tint: d.tint }; saveSettings(); applyGlass(); render(); },
   resetGlass() { delete settings.glass; saveSettings(); applyGlass(); render(); },
   setBg(d) {
