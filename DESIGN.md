@@ -1,6 +1,6 @@
 # DESIGN.md — Mes séances
 
-Base commune : [`../golf/DESIGN.md`](../golf/DESIGN.md) (SwingLog). S'applique à la PWA (`seances/`) et à l'app Android (`seances-android/`), qui gardent les mêmes écrans. Tout ce qui y est écrit s'applique ici :
+Base commune : [`../golf/DESIGN.md`](../golf/DESIGN.md) (SwingLog). S'applique à la PWA (racine) et à l'app Android (`android/`), qui gardent les mêmes écrans. Tout ce qui y est écrit s'applique ici :
 tokens (couleurs, polices, espacements, rayons), interdits, boutons, champs, segmenté, contenu, accessibilité.
 Ce fichier ne liste que ce qui change pour une appli de suivi de musculation.
 
